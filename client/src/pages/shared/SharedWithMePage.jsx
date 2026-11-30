@@ -140,7 +140,7 @@ function SharedWithMePage() {
   useEffect(() => {
     if (paginatedItems.length > 0) {
       const exists = paginatedItems.some((i) => i.id === selectedShareId);
-      if (!exists && window.innerWidth >= 1280) {
+      if (!exists && window.innerWidth >= 1024) {
         setSelectedShareId(paginatedItems[0].id);
       }
     } else {
@@ -373,10 +373,10 @@ function SharedWithMePage() {
               </p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 xl:grid-cols-[300px_1fr] 2xl:grid-cols-[340px_1fr] min-h-[640px] divide-y xl:divide-y-0 xl:divide-x divide-slate-200 dark:divide-slate-700 min-w-0">
+            <div className="grid grid-cols-1 lg:grid-cols-[340px_1fr] xl:grid-cols-[380px_1fr] 2xl:grid-cols-[420px_1fr] min-h-[640px] divide-y lg:divide-y-0 lg:divide-x divide-slate-200 dark:divide-slate-700 min-w-0">
               
-              {/* Left Side: PasswordListPanel Style (Company Vault Exact Match) */}
-              <div className={`min-w-0 ${selectedShareId ? 'hidden xl:block' : 'block'}`}>
+              {/* Left Side: PasswordListPanel Style */}
+              <div className={`min-w-0 ${selectedShareId ? 'hidden lg:block' : 'block'}`}>
                 <div className="bg-white p-3 sm:p-4 border-r border-slate-200 dark:bg-slate-800 dark:border-slate-700 flex flex-col justify-between min-h-[640px] h-full min-w-0">
                   <div>
                     {/* Search items... input */}
@@ -391,19 +391,19 @@ function SharedWithMePage() {
                       />
                     </div>
 
-                    {/* Origin Filter Tabs */}
-                    <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-700/60 rounded-xl mb-3 text-xs font-semibold">
+                    {/* Origin Filter Tabs (Clean Neutral Style) */}
+                    <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-700/60 rounded-xl mb-3 text-xs font-medium">
                       <button
                         type="button"
                         onClick={() => setOriginFilter('ALL')}
                         className={`flex-1 py-1.5 px-2 rounded-lg flex items-center justify-center gap-1.5 transition whitespace-nowrap text-xs ${
                           originFilter === 'ALL'
-                            ? 'bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-2xs font-bold'
-                            : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                            ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-2xs font-bold'
+                            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                         }`}
                       >
                         <span>All</span>
-                        <span className="text-[10px] px-1.5 py-0.2 bg-slate-200/70 dark:bg-slate-700 rounded-full font-bold">
+                        <span className="text-[10px] px-1.5 py-0.2 bg-slate-200/70 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-full font-bold">
                           {totalCount}
                         </span>
                       </button>
@@ -413,14 +413,14 @@ function SharedWithMePage() {
                         onClick={() => setOriginFilter('COMPANY')}
                         className={`flex-1 py-1.5 px-2 rounded-lg flex items-center justify-center gap-1.5 transition whitespace-nowrap text-xs ${
                           originFilter === 'COMPANY'
-                            ? 'bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-2xs font-bold'
-                            : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                            ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-2xs font-bold'
+                            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                         }`}
                         title="Shared from Company Vault Folders"
                       >
-                        <Building2 size={12} className="shrink-0" />
+                        <Building2 size={12} className="shrink-0 text-slate-500 dark:text-slate-400" />
                         <span>Company</span>
-                        <span className="text-[10px] px-1.5 py-0.2 bg-indigo-100/70 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 rounded-full font-bold">
+                        <span className="text-[10px] px-1.5 py-0.2 bg-slate-200/70 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-full font-bold">
                           {companyCount}
                         </span>
                       </button>
@@ -430,14 +430,14 @@ function SharedWithMePage() {
                         onClick={() => setOriginFilter('PERSONAL')}
                         className={`flex-1 py-1.5 px-2 rounded-lg flex items-center justify-center gap-1.5 transition whitespace-nowrap text-xs ${
                           originFilter === 'PERSONAL'
-                            ? 'bg-white dark:bg-slate-800 text-purple-600 dark:text-purple-400 shadow-2xs font-bold'
-                            : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                            ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-2xs font-bold'
+                            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                         }`}
                         title="Shared from Personal Vaults"
                       >
-                        <UserCheck size={12} className="shrink-0" />
+                        <UserCheck size={12} className="shrink-0 text-slate-500 dark:text-slate-400" />
                         <span>Personal</span>
-                        <span className="text-[10px] px-1.5 py-0.2 bg-purple-100/70 dark:bg-purple-900/60 text-purple-700 dark:text-purple-300 rounded-full font-bold">
+                        <span className="text-[10px] px-1.5 py-0.2 bg-slate-200/70 dark:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-full font-bold">
                           {personalCount}
                         </span>
                       </button>
@@ -458,7 +458,7 @@ function SharedWithMePage() {
                       )}
                     </div>
 
-                    {/* Items List (Card buttons with distinct Company vs Personal badges) */}
+                    {/* Items List (Clean uniform cards matching Vaultix) */}
                     <div className="space-y-2">
                       {paginatedItems.map((item) => {
                         const active = item.id === selectedShareId;
@@ -476,10 +476,6 @@ function SharedWithMePage() {
                               handleSelectShare(item);
                             }}
                             className={`w-full text-left p-3 rounded-2xl border transition-all active:scale-[0.99] flex items-center gap-3 min-w-0 ${
-                              isCompany
-                                ? 'border-l-4 border-l-indigo-500 dark:border-l-indigo-400'
-                                : 'border-l-4 border-l-purple-500 dark:border-l-purple-400'
-                            } ${
                               active
                                 ? 'bg-indigo-50/90 border-indigo-300 shadow-sm ring-1 ring-indigo-400/20 dark:bg-indigo-950/40 dark:border-indigo-600 dark:ring-indigo-500/20'
                                 : 'bg-white border-slate-200/90 hover:border-slate-300 hover:bg-slate-50/80 dark:bg-slate-800 dark:border-slate-700/80 dark:hover:border-slate-600 dark:hover:bg-slate-750/70 shadow-2xs'
@@ -496,46 +492,29 @@ function SharedWithMePage() {
                                 <ItemTypeBadge type={pwd.type} size="xs" />
                               </div>
 
-                              {/* Line 2: Login or Account details on left, Origin Pill on right */}
-                              <div className="flex items-center justify-between gap-2 mt-1 min-w-0">
-                                <span className="text-xs text-slate-500 dark:text-slate-400 font-medium truncate min-w-0">
-                                  {pwd.login || (pwd.type === 'CARD' ? 'Card details' : meta.label)}
-                                </span>
-                                {isCompany ? (
-                                  <span
-                                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200/80 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-800/60 shrink-0"
-                                    title="Company Vault item"
-                                  >
-                                    <Building2 size={10} className="shrink-0" />
-                                    <span>Company</span>
-                                  </span>
-                                ) : (
-                                  <span
-                                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-purple-50 text-purple-700 border border-purple-200/80 dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800/60 shrink-0"
-                                    title="Personal Vault item"
-                                  >
-                                    <UserCheck size={10} className="shrink-0" />
-                                    <span>Personal</span>
-                                  </span>
-                                )}
+                              {/* Line 2: Login or Account details (Full width, no premature truncation) */}
+                              <div className="text-xs text-slate-500 dark:text-slate-400 font-medium truncate mt-0.5 min-w-0">
+                                {pwd.login || (pwd.type === 'CARD' ? 'Card details' : meta.label)}
                               </div>
 
-                              {/* Line 3: Folder name breadcrumb tag & Shared By */}
-                              <div className="flex items-center justify-between gap-1.5 mt-1.5 min-w-0 text-[10px] text-slate-400 dark:text-slate-500">
-                                {isCompany && folderName ? (
-                                  <span
-                                    className="inline-flex items-center gap-1 text-slate-500 dark:text-slate-400 truncate max-w-[130px]"
-                                    title={`Folder: ${folderName}`}
-                                  >
-                                    <Folder size={10} className="text-amber-500 shrink-0" />
-                                    <span className="truncate">{folderName}</span>
+                              {/* Line 3: Origin & Folder breadcrumb & Shared By */}
+                              <div className="flex items-center justify-between gap-1.5 mt-1 text-[11px] text-slate-400 dark:text-slate-500 min-w-0">
+                                <div className="flex items-center gap-1.5 truncate min-w-0">
+                                  <span className="font-semibold text-slate-600 dark:text-slate-300 shrink-0">
+                                    {isCompany ? 'Company' : 'Personal'}
                                   </span>
-                                ) : (
-                                  <span className="truncate">Individual share</span>
-                                )}
+                                  {folderName && (
+                                    <>
+                                      <span className="text-slate-300 dark:text-slate-600 shrink-0">•</span>
+                                      <span className="truncate" title={`Folder: ${folderName}`}>
+                                        {folderName}
+                                      </span>
+                                    </>
+                                  )}
+                                </div>
 
                                 {item.sharedBy?.fullName && (
-                                  <span className="truncate shrink-0 font-medium text-slate-500 dark:text-slate-400">
+                                  <span className="truncate shrink-0 text-slate-400 dark:text-slate-500 text-[10px]">
                                     by {item.sharedBy.fullName.split(' ')[0]}
                                   </span>
                                 )}
@@ -618,7 +597,7 @@ function SharedWithMePage() {
               </div>
 
               {/* Right Side: PasswordDetailsPanel Style */}
-              <div className={`min-w-0 ${!selectedShareId ? 'hidden xl:block' : 'block'}`}>
+              <div className={`min-w-0 ${!selectedShareId ? 'hidden lg:block' : 'block'}`}>
                 <div className="p-4 sm:p-6 lg:p-7 bg-white dark:bg-slate-800 min-h-[640px]">
                   <SharedItemDetailsPanel
                     item={selectedShare}
