@@ -15,6 +15,7 @@ import {
   Moon,
   Menu,
   PanelLeft,
+  ChevronDown,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
@@ -384,40 +385,49 @@ function Topbar() {
         <div className="relative hidden sm:block" ref={userMenuRef}>
           <button
             onClick={() => setUserMenuOpen((prev) => !prev)}
-            className="flex items-center gap-2 sm:gap-2.5 hover:bg-[var(--bg-hover)] rounded-xl px-1.5 sm:px-2 py-1.5 transition-colors"
+            className="flex items-center gap-2 sm:gap-2.5 px-2.5 py-1.5 rounded-xl border border-slate-200/90 dark:border-slate-700/80 bg-slate-50/80 dark:bg-slate-800/80 hover:bg-white dark:hover:bg-slate-750 hover:border-slate-300 dark:hover:border-slate-600 transition-all shadow-2xs cursor-pointer group"
           >
-            <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-indigo-100 dark:bg-indigo-900/50 flex items-center justify-center text-indigo-700 dark:text-indigo-400 text-xs sm:text-sm font-semibold shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-indigo-600 to-violet-600 text-white flex items-center justify-center text-xs font-bold shadow-xs shrink-0">
               {user?.fullName ? user.fullName.charAt(0).toUpperCase() : 'U'}
             </div>
             <div className="leading-tight text-left min-w-0 hidden sm:block">
-              <p className="text-xs sm:text-sm font-semibold text-[var(--text-primary)] max-w-[100px] lg:max-w-[130px] truncate">
+              <p className="text-xs sm:text-sm font-semibold text-slate-900 dark:text-slate-100 max-w-[110px] lg:max-w-[150px] truncate">
                 {user?.fullName || 'User'}
               </p>
-              <p className="text-[11px] text-[var(--text-muted)] max-w-[120px] truncate hidden md:block">
+              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-300 max-w-[130px] lg:max-w-[170px] truncate hidden md:block">
                 {user?.email || ''}
               </p>
             </div>
+            <ChevronDown size={14} className="text-slate-400 group-hover:text-slate-600 dark:text-slate-400 dark:group-hover:text-slate-200 transition-colors shrink-0 hidden sm:block" />
           </button>
 
           {userMenuOpen && (
-            <div className="absolute right-0 top-12 w-48 bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-xl shadow-xl z-50 overflow-hidden">
+            <div className="absolute right-0 top-full mt-2 w-52 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-xl z-50 overflow-hidden py-1">
+              <div className="px-3.5 py-2.5 border-b border-slate-100 dark:border-slate-700/80">
+                <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
+                  {user?.fullName || 'User'}
+                </p>
+                <p className="text-[11px] font-medium text-slate-500 dark:text-slate-300 truncate">
+                  {user?.email || ''}
+                </p>
+              </div>
               <button
                 onClick={() => {
                   setUserMenuOpen(false);
                   navigate('/profile');
                 }}
-                className="w-full text-left px-4 py-3 text-sm text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] transition-colors font-medium"
+                className="w-full text-left px-3.5 py-2.5 text-xs sm:text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors font-medium"
               >
-                Profile
+                Profile Settings
               </button>
-              <div className="border-t border-[var(--border-secondary)]" />
+              <div className="border-t border-slate-100 dark:border-slate-700/80" />
               <button
                 onClick={() => {
                   setUserMenuOpen(false);
                   dispatch(logoutUser());
                   navigate('/login');
                 }}
-                className="w-full text-left px-4 py-3 text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors font-medium"
+                className="w-full text-left px-3.5 py-2.5 text-xs sm:text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors font-medium"
               >
                 Logout
               </button>

@@ -284,9 +284,17 @@ function Sidebar() {
               <p className="text-[16px] font-bold text-[var(--text-primary)] leading-tight">
                 Vault<span className="text-blue-600 dark:text-blue-400">ix</span>
               </p>
-              <p className="text-[11px] text-[var(--text-muted)] truncate">
-                {getRoleLabel(user?.role)}
-              </p>
+              <div className="mt-0.5">
+                <span
+                  className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold tracking-wide border shadow-2xs ${
+                    isAdmin(user)
+                      ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300 border-indigo-200/80 dark:border-indigo-800/80'
+                      : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200 border-slate-200/90 dark:border-slate-700'
+                  }`}
+                >
+                  {getRoleLabel(user?.role)}
+                </span>
+              </div>
             </div>
           )}
         </div>
