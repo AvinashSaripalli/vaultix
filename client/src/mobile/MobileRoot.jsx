@@ -613,7 +613,11 @@ export default function MobileRoot() {
       {/* Detail Sheet */}
       {selectedItem && (
         <MobileItemDetailSheet
-          item={selectedItem}
+          item={
+            (activeVaultType === 'PERSONAL'
+              ? myVaultPasswords.find((p) => p.id === selectedItem.id)
+              : passwords.find((p) => p.id === selectedItem.id)) || selectedItem
+          }
           decryptedPassword={decryptedPassword}
           decryptedNote={decryptedNote}
           decryptedFields={decryptedFields}
@@ -756,6 +760,13 @@ export default function MobileRoot() {
           setSharingItem(null);
         }}
         onSuccess={(msg) => showToast(msg)}
+        onShareMutated={() => {
+          if (activeVaultType === 'PERSONAL') {
+            dispatch(fetchMyVault());
+          } else if (companyVault?.id) {
+            dispatch(fetchPasswordsByVault(companyVault.id));
+          }
+        }}
       />
 
       {/* Shared With Me Sheet */}

@@ -13,6 +13,7 @@ import {
   CreditCard,
   FileText,
   User,
+  Users,
   KeyRound,
   ShieldAlert,
   Activity,
@@ -216,6 +217,23 @@ export default function MobileItemDetailSheet({
             <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
               {itemType}
             </span>
+            {item.shares && item.shares.length > 0 && (
+              <>
+                <span className="text-slate-300 dark:text-slate-600">•</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    hapticLight();
+                    onShare?.(item);
+                  }}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/60 active:scale-95 transition cursor-pointer"
+                  title="Directly shared with team members"
+                >
+                  <Users size={11} />
+                  <span>Shared ({item.shares.length})</span>
+                </button>
+              </>
+            )}
           </div>
           {item.isSensitive && (
             <div className="inline-flex items-center gap-1.5 px-3 py-1 mt-2.5 rounded-full text-[11px] font-bold bg-amber-500/10 dark:bg-amber-500/20 text-amber-700 dark:text-amber-400 border border-amber-500/30">
