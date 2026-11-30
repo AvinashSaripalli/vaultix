@@ -437,186 +437,187 @@ function Sidebar() {
 
                     {/* Folders */}
                     {isExpanded && (
-                      <div className="ml-4 mt-1 space-y-0.5 border-l-2 border-blue-100 dark:border-blue-800 pl-3">
-                        {/* Folder Micro-Search */}
+                      <div className="mt-1.5 space-y-1">
+                        {/* Folder Search Bar (Crisp & High Contrast) */}
                         {!foldersLoading && folders.length > 0 && (
-                          <div className="relative my-1.5 pr-1">
+                          <div className="relative px-1 my-1.5">
                             <Search
-                              size={13}
-                              className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none"
+                              size={14}
+                              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-400 pointer-events-none"
                             />
                             <input
                               type="text"
                               placeholder="Search folders..."
                               value={folderSearch}
                               onChange={(e) => setFolderSearch(e.target.value)}
-                              className="w-full h-7 pl-7 pr-11 rounded-lg text-xs bg-[var(--bg-card)] border border-[var(--border-secondary)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all"
+                              className="w-full h-8 pl-8.5 pr-12 rounded-xl text-xs bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 shadow-2xs transition-all"
                             />
                             {folderSearch && (
-                              <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1">
-                                <span className="text-[10px] text-[var(--text-muted)] font-medium select-none">
+                              <div className="absolute right-2.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
+                                <span className="text-[10px] text-slate-500 dark:text-slate-300 font-bold bg-slate-100 dark:bg-slate-700 px-1.5 py-0.5 rounded-full select-none">
                                   {folders.filter((f) => f.name?.toLowerCase().includes(folderSearch.toLowerCase().trim())).length}
                                 </span>
                                 <button
                                   type="button"
                                   onClick={() => setFolderSearch('')}
-                                  className="text-[var(--text-muted)] hover:text-[var(--text-primary)] p-0.5 rounded transition-colors"
+                                  className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-0.5 rounded transition-colors"
                                   title="Clear search"
                                 >
-                                  <X size={12} />
+                                  <X size={13} />
                                 </button>
                               </div>
                             )}
                           </div>
                         )}
 
-                        {/* All Passwords Entry */}
-                        {(() => {
-                          const isTrashActive = vaultActive && location.search.includes('tab=trash');
-                          const isAllSelected = vaultActive && !isTrashActive && !selectedFolderId;
-                          return (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                dispatch(clearSelectedFolder());
-                                navigate(`/vaults/${vault.slug}`);
-                                onNavigate();
-                              }}
-                              className={`w-full flex items-center gap-2.5 pl-2.5 pr-1.5 py-2 rounded-xl text-left text-sm transition-all duration-150 ${
-                                isAllSelected
-                                  ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 font-semibold'
-                                  : 'text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-secondary)] font-medium'
-                              }`}
-                              title="View all passwords in this vault"
-                            >
-                              <Layers
-                                size={16}
-                                className={`shrink-0 ${
-                                  isAllSelected ? 'text-blue-500 dark:text-blue-400' : 'text-[var(--text-muted)]'
+                        <div className="ml-3 border-l-2 border-blue-100 dark:border-blue-800 pl-2.5 space-y-0.5">
+                          {/* All Passwords Entry */}
+                          {(() => {
+                            const isTrashActive = vaultActive && location.search.includes('tab=trash');
+                            const isAllSelected = vaultActive && !isTrashActive && !selectedFolderId;
+                            return (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  dispatch(clearSelectedFolder());
+                                  navigate(`/vaults/${vault.slug}`);
+                                  onNavigate();
+                                }}
+                                className={`w-full flex items-center gap-2.5 pl-2.5 pr-1.5 py-2 rounded-xl text-left text-sm transition-all duration-150 ${
+                                  isAllSelected
+                                    ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 font-semibold'
+                                    : 'text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-secondary)] font-medium'
                                 }`}
-                              />
-                              <span className="truncate flex-1 min-w-0 text-sm">
-                                All Passwords
-                              </span>
-                            </button>
-                          );
-                        })()}
+                                title="View all passwords in this vault"
+                              >
+                                <Layers
+                                  size={16}
+                                  className={`shrink-0 ${
+                                    isAllSelected ? 'text-blue-500 dark:text-blue-400' : 'text-[var(--text-muted)]'
+                                  }`}
+                                />
+                                <span className="truncate flex-1 min-w-0 text-sm">
+                                  All Passwords
+                                </span>
+                              </button>
+                            );
+                          })()}
 
-                        {foldersLoading && (
-                          <p className="text-xs text-[var(--text-muted)] py-1">Loading folders...</p>
-                        )}
-                        {(() => {
-                          const query = folderSearch.toLowerCase().trim();
-                          const displayedFolders = query
-                            ? folders.filter((f) => f.name?.toLowerCase().includes(query))
-                            : folders;
+                          {foldersLoading && (
+                            <p className="text-xs text-[var(--text-muted)] py-1">Loading folders...</p>
+                          )}
+                          {(() => {
+                            const query = folderSearch.toLowerCase().trim();
+                            const displayedFolders = query
+                              ? folders.filter((f) => f.name?.toLowerCase().includes(query))
+                              : folders;
 
-                          return (
-                            <>
-                              {!foldersLoading && displayedFolders.map((folder) => {
-                                const isTrashActive = vaultActive && location.search.includes('tab=trash');
-                                const selected = !isTrashActive && selectedFolderId === folder.id;
-                                const folderPermission = folder?.permissions?.find(
-                                  (item) => item.userId === user?.id || item.user?.id === user?.id
-                                );
-                                const deptMember = folder?.departmentMembers?.find(
-                                  (dm) => dm.user?.id === user?.id
-                                );
-                                const deptAccess = deptMember?.accessLevel || null;
-                                const directAccess = folderPermission?.accessLevel || null;
-                                const isDirectForbidden = directAccess === 'FORBIDDEN';
-                                const isBlocked = Array.isArray(folder?.blockedUserIds) && folder.blockedUserIds.includes(user?.id);
-                                const isForbidden = !isAdmin(user) && (isDirectForbidden || (isBlocked && !directAccess) || (deptAccess === 'FORBIDDEN' && !directAccess));
+                            return (
+                              <>
+                                {!foldersLoading && displayedFolders.map((folder) => {
+                                  const isTrashActive = vaultActive && location.search.includes('tab=trash');
+                                  const selected = !isTrashActive && selectedFolderId === folder.id;
+                                  const folderPermission = folder?.permissions?.find(
+                                    (item) => item.userId === user?.id || item.user?.id === user?.id
+                                  );
+                                  const deptMember = folder?.departmentMembers?.find(
+                                    (dm) => dm.user?.id === user?.id
+                                  );
+                                  const deptAccess = deptMember?.accessLevel || null;
+                                  const directAccess = folderPermission?.accessLevel || null;
+                                  const isDirectForbidden = directAccess === 'FORBIDDEN';
+                                  const isBlocked = Array.isArray(folder?.blockedUserIds) && folder.blockedUserIds.includes(user?.id);
+                                  const isForbidden = !isAdmin(user) && (isDirectForbidden || (isBlocked && !directAccess) || (deptAccess === 'FORBIDDEN' && !directAccess));
 
-                                const bestAccess = (() => {
-                                  if (isForbidden) return 'FORBIDDEN';
-                                  if (!directAccess && !deptAccess) return null;
-                                  if (!directAccess) return deptAccess;
-                                  if (!deptAccess) return directAccess;
-                                  const getRank = (lvl) => ({ READ_ONLY: 0, READ_WRITE: 1, FULL_ACCESS: 2, ADMINISTRATOR: 3 }[lvl] ?? -1);
-                                  return getRank(directAccess) >= getRank(deptAccess) ? directAccess : deptAccess;
-                                })();
-                                const folderAccess = isAdmin(user)
-                                  ? 'ADMINISTRATOR'
-                                  : bestAccess;
-                                const canManageFolder = !isForbidden && (isAdmin(user) || folderAccess === 'ADMINISTRATOR');
+                                  const bestAccess = (() => {
+                                    if (isForbidden) return 'FORBIDDEN';
+                                    if (!directAccess && !deptAccess) return null;
+                                    if (!directAccess) return deptAccess;
+                                    if (!deptAccess) return directAccess;
+                                    const getRank = (lvl) => ({ READ_ONLY: 0, READ_WRITE: 1, FULL_ACCESS: 2, ADMINISTRATOR: 3 }[lvl] ?? -1);
+                                    return getRank(directAccess) >= getRank(deptAccess) ? directAccess : deptAccess;
+                                  })();
+                                  const folderAccess = isAdmin(user)
+                                    ? 'ADMINISTRATOR'
+                                    : bestAccess;
+                                  const canManageFolder = !isForbidden && (isAdmin(user) || folderAccess === 'ADMINISTRATOR');
 
-                                return (
-                                  <div
-                                    key={folder.id}
-                                    className={`group w-full flex items-center justify-between pr-1 rounded-xl transition-all duration-150 ${
-                                      selected
-                                        ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 font-medium'
-                                        : 'text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-secondary)]'
-                                    }`}
-                                  >
+                                  return (
+                                    <div
+                                      key={folder.id}
+                                      className={`group w-full flex items-center justify-between pr-1 rounded-xl transition-all duration-150 ${
+                                        selected
+                                          ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 font-medium'
+                                          : 'text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-secondary)]'
+                                      }`}
+                                    >
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          dispatch(selectFolder(folder.id));
+                                          navigate(`/vaults/${vault.slug}`);
+                                          onNavigate();
+                                        }}
+                                        className="flex items-center gap-2.5 pl-2.5 pr-1.5 py-2 text-left text-sm flex-1 min-w-0 focus:outline-none"
+                                        title={isForbidden ? `${folder.name} (Access Forbidden)` : folder.name}
+                                      >
+                                        {isForbidden ? (
+                                          <ShieldAlert
+                                            size={16}
+                                            className="shrink-0 text-rose-500 dark:text-rose-400"
+                                          />
+                                        ) : (
+                                          <Folder
+                                            size={16}
+                                            className={`shrink-0 ${
+                                              selected ? 'text-blue-500 dark:text-blue-400' : 'text-[var(--text-muted)]'
+                                            }`}
+                                          />
+                                        )}
+                                        <span className="truncate flex-1 min-w-0 text-sm">
+                                          {folder.name}
+                                        </span>
+                                        {isForbidden && (
+                                          <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400 border border-rose-200/50 dark:border-rose-900/50 shrink-0">
+                                            Forbidden
+                                          </span>
+                                        )}
+                                      </button>
+                                      <FolderActionsMenu
+                                        folder={folder}
+                                        canManage={canManageFolder}
+                                        isSelected={selected}
+                                        onRename={openRename}
+                                        onShare={openShare}
+                                        onDelete={handleDeleteFolder}
+                                      />
+                                    </div>
+                                  );
+                                })}
+
+                                {!foldersLoading && folders.length > 0 && displayedFolders.length === 0 && (
+                                  <div className="py-2.5 px-2 text-center">
+                                    <p className="text-xs text-[var(--text-muted)]">
+                                      No folders match &ldquo;{folderSearch}&rdquo;
+                                    </p>
                                     <button
                                       type="button"
-                                      onClick={() => {
-                                        dispatch(selectFolder(folder.id));
-                                        navigate(`/vaults/${vault.slug}`);
-                                        onNavigate();
-                                      }}
-                                      className="flex items-center gap-2.5 pl-2.5 pr-1.5 py-2 text-left text-sm flex-1 min-w-0 focus:outline-none"
-                                      title={isForbidden ? `${folder.name} (Access Forbidden)` : folder.name}
+                                      onClick={() => setFolderSearch('')}
+                                      className="mt-1 text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline"
                                     >
-                                      {isForbidden ? (
-                                        <ShieldAlert
-                                          size={16}
-                                          className="shrink-0 text-rose-500 dark:text-rose-400"
-                                        />
-                                      ) : (
-                                        <Folder
-                                          size={16}
-                                          className={`shrink-0 ${
-                                            selected ? 'text-blue-500 dark:text-blue-400' : 'text-[var(--text-muted)]'
-                                          }`}
-                                        />
-                                      )}
-                                      <span className="truncate flex-1 min-w-0 text-sm">
-                                        {folder.name}
-                                      </span>
-                                      {isForbidden && (
-                                        <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400 border border-rose-200/50 dark:border-rose-900/50 shrink-0">
-                                          Forbidden
-                                        </span>
-                                      )}
+                                      Clear filter
                                     </button>
-                                    <FolderActionsMenu
-                                      folder={folder}
-                                      canManage={canManageFolder}
-                                      isSelected={selected}
-                                      onRename={openRename}
-                                      onShare={openShare}
-                                      onDelete={handleDeleteFolder}
-                                    />
                                   </div>
-                                );
-                              })}
+                                )}
+                              </>
+                            );
+                          })()}
 
-                              {!foldersLoading && folders.length > 0 && displayedFolders.length === 0 && (
-                                <div className="py-2.5 px-2 text-center">
-                                  <p className="text-xs text-[var(--text-muted)]">
-                                    No folders match &ldquo;{folderSearch}&rdquo;
-                                  </p>
-                                  <button
-                                    type="button"
-                                    onClick={() => setFolderSearch('')}
-                                    className="mt-1 text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline"
-                                  >
-                                    Clear filter
-                                  </button>
-                                </div>
-                              )}
-                            </>
-                          );
-                        })()}
+                          {!foldersLoading && !folders.length && (
+                            <p className="text-xs text-[var(--text-muted)] py-2 px-2">No folders</p>
+                          )}
 
-                        {!foldersLoading && !folders.length && (
-                          <p className="text-xs text-[var(--text-muted)] py-2 px-2">No folders</p>
-                        )}
-
-                        {/* Dedicated Vault Trash Navigation */}
+                          {/* Dedicated Vault Trash Navigation */}
                         {(() => {
                           const canViewVaultTrash = isAdmin(user) || folders.some((f) => {
                             const fPerm = f?.permissions?.find((p) => p.userId === user?.id || p.user?.id === user?.id);
@@ -662,6 +663,7 @@ function Sidebar() {
                             </div>
                           );
                         })()}
+                        </div>
                       </div>
                     )}
                   </div>
