@@ -82,54 +82,44 @@ export default function SharedItemDetailsPanel({
   };
 
   const renderOriginBanner = () => {
-    return isCompany ? (
-      <div className="rounded-2xl border border-indigo-200/80 bg-indigo-50/40 dark:border-indigo-800/50 dark:bg-indigo-950/20 p-3.5 sm:p-4 mb-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-600 text-white shadow-xs">
-              <Building2 size={13} />
-              <span>Company Vault</span>
-            </span>
-            {folderName && (
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-white text-indigo-800 border border-indigo-200 dark:bg-slate-800 dark:text-indigo-300 dark:border-indigo-800">
-                <Folder size={12} className="text-indigo-500" />
-                <span>Folder: {folderName}</span>
+    return (
+      <div
+        className={`rounded-xl border px-3.5 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs mb-4 ${
+          isCompany
+            ? 'bg-indigo-50/50 border-indigo-200/70 text-indigo-950 dark:bg-indigo-950/20 dark:border-indigo-900/40 dark:text-indigo-200'
+            : 'bg-purple-50/50 border-purple-200/70 text-purple-950 dark:bg-purple-950/20 dark:border-purple-900/40 dark:text-purple-200'
+        }`}
+      >
+        <div className="flex items-center gap-2 flex-wrap min-w-0">
+          <span
+            className={`inline-flex items-center gap-1.5 font-bold shrink-0 ${
+              isCompany ? 'text-indigo-600 dark:text-indigo-400' : 'text-purple-600 dark:text-purple-400'
+            }`}
+          >
+            {isCompany ? <Building2 size={13} /> : <UserCheck size={13} />}
+            <span>{isCompany ? 'Company Vault' : 'Personal Vault'}</span>
+          </span>
+
+          {isCompany && folderName && (
+            <>
+              <span className="text-slate-300 dark:text-slate-600">•</span>
+              <span className="inline-flex items-center gap-1 font-medium text-slate-700 dark:text-slate-300 truncate">
+                <Folder size={12} className="text-amber-500 shrink-0" />
+                <span className="truncate">{folderName}</span>
               </span>
-            )}
-          </div>
+            </>
+          )}
 
-          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 px-2 py-0.5 rounded-md w-fit">
-            <ShieldCheck size={12} />
-            <span>Direct Item Access • Zero-Knowledge E2EE</span>
-          </div>
+          <span className="text-slate-300 dark:text-slate-600 hidden sm:inline">•</span>
+          <span className="text-slate-500 dark:text-slate-400 hidden sm:inline truncate">
+            Shared by {item.sharedBy?.fullName || 'Teammate'}
+          </span>
         </div>
 
-        <p className="text-xs text-slate-600 dark:text-slate-400 mt-2.5 leading-relaxed">
-          This credential was shared directly from the company folder <strong>&ldquo;{folderName || 'Company Vault'}&rdquo;</strong> by <strong>{item.sharedBy?.fullName || 'User'}</strong> ({item.sharedBy?.email || ''}) on {formatDate(item.createdAt)}. You have access to this individual item only; the rest of the parent folder remains private.
-        </p>
-      </div>
-    ) : (
-      <div className="rounded-2xl border border-purple-200/80 bg-purple-50/40 dark:border-purple-800/50 dark:bg-purple-950/20 p-3.5 sm:p-4 mb-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-purple-600 text-white shadow-xs">
-              <UserCheck size={13} />
-              <span>Personal Vault</span>
-            </span>
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-white text-purple-800 border border-purple-200 dark:bg-slate-800 dark:text-purple-300 dark:border-purple-800">
-              <span>From {item.sharedBy?.fullName || 'User'}&apos;s Vault</span>
-            </span>
-          </div>
-
-          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 px-2 py-0.5 rounded-md w-fit">
-            <ShieldCheck size={12} />
-            <span>Peer-to-Peer • Zero-Knowledge E2EE</span>
-          </div>
+        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-900/50 px-2 py-0.5 rounded-md shrink-0 w-fit">
+          <ShieldCheck size={12} className="text-emerald-500" />
+          <span>Direct Access • Zero-Knowledge E2EE</span>
         </div>
-
-        <p className="text-xs text-slate-600 dark:text-slate-400 mt-2.5 leading-relaxed">
-          This credential was shared directly from <strong>{item.sharedBy?.fullName || 'User'}</strong>&apos;s personal vault ({item.sharedBy?.email || ''}) on {formatDate(item.createdAt)} using RSA-OAEP end-to-end encryption.
-        </p>
       </div>
     );
   };
