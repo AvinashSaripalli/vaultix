@@ -188,16 +188,16 @@ function Topbar() {
           <PanelLeft size={18} />
         </button>
 
-        {/* Mobile Header Branding & User Greeting */}
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="md:hidden w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-600 to-violet-500 text-white text-xs font-extrabold flex items-center justify-center shadow-xs shrink-0">
+        {/* Mobile-only Header Branding & User Greeting */}
+        <div className="flex md:hidden items-center gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-600 to-violet-500 text-white text-xs font-extrabold flex items-center justify-center shadow-xs shrink-0">
             {user?.fullName ? user.fullName.charAt(0).toUpperCase() : 'V'}
           </div>
           <div className="min-w-0">
             <h2 className="text-xs sm:text-sm font-bold text-[var(--text-primary)] truncate">
               Vaultix
             </h2>
-            <p className="md:hidden text-[10px] text-slate-400 dark:text-slate-500 truncate -mt-0.5">
+            <p className="text-[10px] text-slate-400 dark:text-slate-500 truncate -mt-0.5">
               {user?.fullName || 'Password Manager'}
             </p>
           </div>
