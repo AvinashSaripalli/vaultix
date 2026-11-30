@@ -1,6 +1,7 @@
 const prisma = require('../config/prisma');
 const generateId = require('../utils/generateId');
 const createNotification = require('../utils/createNotification');
+const { getPasswordItemAccess } = require('../utils/permissions');
 
 const sharePassword = async (req, res) => {
   try {
@@ -23,13 +24,22 @@ const sharePassword = async (req, res) => {
       return res.status(404).json({ message: 'Password not found' });
     }
 
+    const isAdmin = ['SUPER_ADMIN', 'ADMIN'].includes(req.user.role);
     const isOwner =
       password.createdById === req.user.id ||
-      password.vault.ownerId === req.user.id;
+      password.vault?.ownerId === req.user.id;
 
-    if (!isOwner) {
+    let canShare = isAdmin || isOwner;
+    if (!canShare) {
+      const access = await getPasswordItemAccess(password, req.user.id);
+      if (['ADMINISTRATOR', 'FULL_ACCESS'].includes(access)) {
+        canShare = true;
+      }
+    }
+
+    if (!canShare) {
       return res.status(403).json({
-        message: 'Only the creator or Super Admin can share this password',
+        message: 'You do not have permission to share this item',
       });
     }
 
@@ -222,11 +232,20 @@ const removePasswordShare = async (req, res) => {
       return res.status(404).json({ message: 'Share not found' });
     }
 
-    const canRemove =
+    const isAdmin = ['SUPER_ADMIN', 'ADMIN'].includes(req.user.role);
+    let canRemove =
+      isAdmin ||
       share.sharedById === req.user.id ||
       share.sharedWithId === req.user.id ||
       share.password.createdById === req.user.id ||
-      share.password.vault.ownerId === req.user.id;
+      share.password.vault?.ownerId === req.user.id;
+
+    if (!canRemove) {
+      const access = await getPasswordItemAccess(share.password, req.user.id);
+      if (['ADMINISTRATOR', 'FULL_ACCESS'].includes(access)) {
+        canRemove = true;
+      }
+    }
 
     if (!canRemove) {
       return res.status(403).json({ message: 'Access denied' });
@@ -282,8 +301,73 @@ const removePasswordShare = async (req, res) => {
   }
 };
 
+const getPasswordShares = async (req, res) => {
+  try {
+    const { passwordId } = req.params;
+
+    const password = await prisma.passwordEntry.findUnique({
+      where: { id: passwordId },
+      include: {
+        vault: true,
+        folder: true,
+      },
+    });
+
+    if (!password) {
+      return res.status(404).json({ message: 'Password not found' });
+    }
+
+    const isAdmin = ['SUPER_ADMIN', 'ADMIN'].includes(req.user.role);
+    const isOwner =
+      password.createdById === req.user.id ||
+      password.vault?.ownerId === req.user.id;
+
+    let canView = isAdmin || isOwner;
+    if (!canView) {
+      const access = await getPasswordItemAccess(password, req.user.id);
+      if (['ADMINISTRATOR', 'FULL_ACCESS', 'READ_WRITE'].includes(access)) {
+        canView = true;
+      }
+    }
+
+    if (!canView) {
+      return res.status(403).json({ message: 'Access denied' });
+    }
+
+    const shares = await prisma.passwordShare.findMany({
+      where: { passwordId },
+      include: {
+        sharedWith: {
+          select: {
+            id: true,
+            fullName: true,
+            email: true,
+            role: true,
+          },
+        },
+        sharedBy: {
+          select: {
+            id: true,
+            fullName: true,
+            email: true,
+          },
+        },
+      },
+      orderBy: {
+        createdAt: 'desc',
+      },
+    });
+
+    res.json(shares);
+  } catch (error) {
+    console.error('Get password shares error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
 module.exports = {
   sharePassword,
   getSharedWithMe,
   removePasswordShare,
+  getPasswordShares,
 };

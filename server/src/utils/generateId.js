@@ -24,6 +24,7 @@ const config = {
   adminApprovalRequest: 'REQ',
   passwordRevision: 'REV',
   revision: 'REV',
+  secureShare: 'SEND',
 };
 
 function generateId(model) {

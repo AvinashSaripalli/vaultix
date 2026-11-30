@@ -7,8 +7,13 @@ import {
   encryptValueWithAesKey,
   encryptFieldsWithAesKey,
   rsaEncrypt,
+  unwrapItemKey,
 } from '../../utils/crypto';
-import { getMasterPassword, getRsaPrivateKey } from '../../utils/secureSession';
+import {
+  getMasterPassword,
+  getSessionMasterPassword,
+  getRsaPrivateKey,
+} from '../../utils/secureSession';
 
 export const fetchSharedWithMe = createAsyncThunk(
   'sharedPasswords/fetchSharedWithMe',
@@ -24,14 +29,34 @@ export const fetchSharedWithMe = createAsyncThunk(
   }
 );
 
+export const fetchPasswordShares = createAsyncThunk(
+  'sharedPasswords/fetchPasswordShares',
+  async (passwordId, thunkAPI) => {
+    try {
+      const response = await api.get(`/password-shares/${passwordId}/shares`);
+      return response.data;
+    } catch (error) {
+      return thunkAPI.rejectWithValue(
+        error.response?.data?.message || 'Failed to load shares'
+      );
+    }
+  }
+);
+
 export const sharePasswordToUser = createAsyncThunk(
   'sharedPasswords/sharePasswordToUser',
   async ({ passwordId, userId, password }, thunkAPI) => {
     try {
-      const masterPassword = getMasterPassword();
-      const rsaPrivateKey = getRsaPrivateKey();
+      const state = thunkAPI.getState();
+      const masterPassword =
+        getMasterPassword() ||
+        getSessionMasterPassword() ||
+        state.auth?.sessionMasterPassword;
+      const rsaPrivateKey =
+        getRsaPrivateKey() ||
+        state.auth?.sessionRsaPrivateKey;
 
-      if (!masterPassword || !rsaPrivateKey) {
+      if (!rsaPrivateKey && !masterPassword) {
         return thunkAPI.rejectWithValue(
           'Your encryption keys are not ready. Please unlock your vault (re-enter your master password) and share again.'
         );
@@ -52,49 +77,72 @@ export const sharePasswordToUser = createAsyncThunk(
           );
         }
 
-        const salt = thunkAPI.getState().auth.user?.encryptionSalt;
-        const { aesKeyJwk } = await generateItemAesKey();
-        encryptedItemKey = await rsaEncrypt(aesKeyJwk, recipientPublicKey);
-
-        if (password.encryptedPassword) {
-          const decryptedPassword = await decryptText(
-            password.encryptedPassword,
-            masterPassword,
-            salt
-          );
-          if (decryptedPassword) {
-            reEncryptedPassword = await encryptValueWithAesKey(
-              decryptedPassword,
-              aesKeyJwk
-            );
+        // 1. Company Vault Item: item is encrypted using an envelope AES key in myWrappedKey
+        if (password?.myWrappedKey && rsaPrivateKey) {
+          try {
+            const aesKeyJwk = await unwrapItemKey(password.myWrappedKey, rsaPrivateKey);
+            encryptedItemKey = await rsaEncrypt(aesKeyJwk, recipientPublicKey);
+            // In company vault, the payload is already encrypted with aesKeyJwk
+            reEncryptedPassword = password.encryptedPassword || null;
+            reEncryptedNote = password.encryptedNote || null;
+            reEncryptedFields = password.encryptedFields || null;
+          } catch (unwrapErr) {
+            console.warn('unwrapItemKey failed during share, falling back to plaintext re-encryption:', unwrapErr);
           }
         }
 
-        if (password.encryptedNote) {
-          const decryptedNote = await decryptText(
-            password.encryptedNote,
-            masterPassword,
-            salt
-          );
-          if (decryptedNote) {
-            reEncryptedNote = await encryptValueWithAesKey(
-              decryptedNote,
-              aesKeyJwk
+        // 2. Personal Vault or fallback: re-encrypt from plaintext / master password
+        if (!encryptedItemKey) {
+          if (!masterPassword) {
+            return thunkAPI.rejectWithValue(
+              'Master password required to share item. Please verify your master password.'
             );
           }
-        }
 
-        if (password.encryptedFields) {
-          const decryptedFields = await decryptFields(
-            password.encryptedFields,
-            masterPassword,
-            salt
-          );
-          if (decryptedFields) {
-            reEncryptedFields = await encryptFieldsWithAesKey(
-              decryptedFields,
-              aesKeyJwk
+          const salt = state.auth?.user?.encryptionSalt;
+          const { aesKeyJwk } = await generateItemAesKey();
+          encryptedItemKey = await rsaEncrypt(aesKeyJwk, recipientPublicKey);
+
+          if (password.encryptedPassword) {
+            const decryptedPassword = await decryptText(
+              password.encryptedPassword,
+              masterPassword,
+              salt
             );
+            if (decryptedPassword) {
+              reEncryptedPassword = await encryptValueWithAesKey(
+                decryptedPassword,
+                aesKeyJwk
+              );
+            }
+          }
+
+          if (password.encryptedNote) {
+            const decryptedNote = await decryptText(
+              password.encryptedNote,
+              masterPassword,
+              salt
+            );
+            if (decryptedNote) {
+              reEncryptedNote = await encryptValueWithAesKey(
+                decryptedNote,
+                aesKeyJwk
+              );
+            }
+          }
+
+          if (password.encryptedFields) {
+            const decryptedFields = await decryptFields(
+              password.encryptedFields,
+              masterPassword,
+              salt
+            );
+            if (decryptedFields) {
+              reEncryptedFields = await encryptFieldsWithAesKey(
+                decryptedFields,
+                aesKeyJwk
+              );
+            }
           }
         }
 
@@ -109,7 +157,9 @@ export const sharePasswordToUser = createAsyncThunk(
       } catch (err) {
         console.error('Share re-encryption failed:', err);
         return thunkAPI.rejectWithValue(
-          'Failed to encrypt this item for the recipient. Share not created.'
+          typeof err === 'string'
+            ? err
+            : err.response?.data?.message || 'Failed to encrypt this item for the recipient. Share not created.'
         );
       }
 

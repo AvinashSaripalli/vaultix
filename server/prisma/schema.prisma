@@ -523,3 +523,16 @@ enum NotificationType {
   WEAK_PASSWORD
   DEPARTMENT
 }
+
+model SecureShare {
+  id               String    @id
+  encryptedPayload String    @db.Text
+  createdById      String?
+  passwordId       String?
+  expiresAt        DateTime
+  maxViews         Int       @default(1)
+  viewsCount       Int       @default(0)
+  createdAt        DateTime  @default(now())
+
+  @@index([expiresAt])
+}

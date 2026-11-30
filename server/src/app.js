@@ -27,6 +27,7 @@ const passwordHealthRoutes = require('./routes/passwordHealthRoutes');
 const sessionRoutes = require('./routes/sessionRoutes');
 const organizationPolicyRoutes = require('./routes/organizationPolicyRoutes');
 const approvalRoutes = require('./routes/approvalRoutes');
+const secureShareRoutes = require('./routes/secureShareRoutes');
 
 const app = express();
 
@@ -133,6 +134,8 @@ app.use('/api/v1/password-health', passwordHealthRoutes);
 app.use('/api/v1/sessions', sessionRoutes);
 app.use('/api/v1/organization-policy', organizationPolicyRoutes);
 app.use('/api/v1/admin-approvals', approvalRoutes);
+app.use('/api/v1/secure-links', secureShareRoutes);
+app.use('/api/v1/send', secureShareRoutes);
 
 app.use('/api', (req, res) => {
   res.status(404).json({ message: 'API endpoint not found' });

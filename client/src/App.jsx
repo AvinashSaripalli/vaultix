@@ -38,6 +38,7 @@ import EditUserPage from './pages/team/EditUserPage';
 import InviteUserPage from './pages/team/InviteUserPage';
 import MyVaultPage from './pages/vaults/MyVaultPage';
 import SharedWithMePage from './pages/shared/SharedWithMePage';
+import SendViewPage from './pages/shared/SendViewPage';
 import ProfilePage from './pages/profile/ProfilePage';
 import VerifyEmailPage from './pages/auth/VerifyEmailPage';
 import TwoFactorSettingsPage from './pages/security/TwoFactorSettingsPage';
@@ -239,6 +240,7 @@ function App() {
         onLock={() => lockVault()}
       />
       <Routes>
+      <Route path="/send/:id" element={<SendViewPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/verify-email" element={<VerifyEmailPage />} />

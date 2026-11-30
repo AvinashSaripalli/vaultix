@@ -45,6 +45,9 @@ import { hapticLight, hapticMedium } from '../../utils/haptics';
 import { formatItemAction, resolveFieldLabel, getActionBadge, getActionIcon } from '../../utils/activityActionFormatter';
 import { notifyVaultMutated } from '../../utils/vaultSync';
 import ItemRevisionHistoryModal from '../common/ItemRevisionHistoryModal';
+import SharePasswordModal from '../myVault/SharePasswordModal';
+import ManagePasswordSharesModal from '../myVault/ManagePasswordSharesModal';
+import { sharePasswordToUser } from '../../features/sharedPasswords/sharedPasswordsSlice';
 
 const SENSITIVE_VERIFY_TTL_MS = 3 * 60 * 1000; // 3 minutes per item
 
@@ -126,6 +129,18 @@ function PasswordDetailsPanel({ onShareVault, onAddLogin, onBackToList }) {
           selectedFolderAccess
         )) ||
       ['ADMINISTRATOR', 'FULL_ACCESS'].includes(selectedFolderAccess));
+
+  const canShare =
+    !isForbidden &&
+    (['SUPER_ADMIN', 'ADMIN'].includes(user?.role) ||
+      ['ADMINISTRATOR', 'FULL_ACCESS'].includes(selectedFolderAccess) ||
+      isCreator);
+
+  const [shareModalOpen, setShareModalOpen] = useState(false);
+  const [manageSharesOpen, setManageSharesOpen] = useState(false);
+  const [selectedPasswordForShare, setSelectedPasswordForShare] = useState(null);
+  const [sharingLoading, setSharingLoading] = useState(false);
+  const [shareError, setShareError] = useState('');
 
   const [visiblePasswords, setVisiblePasswords] = useState({});
   const [revealedFields, setRevealedFields] = useState({});
@@ -284,6 +299,19 @@ function PasswordDetailsPanel({ onShareVault, onAddLogin, onBackToList }) {
       return;
     }
 
+    if (actionName === 'share') {
+      setSelectedPasswordForShare(item);
+      setShareError('');
+      setShareModalOpen(true);
+      return;
+    }
+
+    if (actionName === 'manage-shares') {
+      setSelectedPasswordForShare(item);
+      setManageSharesOpen(true);
+      return;
+    }
+
     if (
       item.isSensitive &&
       !isItemRecentlyVerified(item) &&
@@ -333,6 +361,33 @@ function PasswordDetailsPanel({ onShareVault, onAddLogin, onBackToList }) {
     }
 
     return { rsaPrivateKey };
+  };
+
+  const handleShareSubmit = async (userId) => {
+    if (!selectedPasswordForShare) return;
+    try {
+      setSharingLoading(true);
+      setShareError('');
+      await ensureSessionKeys();
+      const res = await dispatch(
+        sharePasswordToUser({
+          passwordId: selectedPasswordForShare.id,
+          userId,
+          password: selectedPasswordForShare,
+        })
+      );
+      if (sharePasswordToUser.rejected.match(res)) {
+        setShareError(res.payload || 'Failed to share password');
+        return;
+      }
+      showToast.success('Password shared successfully');
+      setShareModalOpen(false);
+      setSelectedPasswordForShare(null);
+    } catch (err) {
+      setShareError(err.message || 'Failed to share password');
+    } finally {
+      setSharingLoading(false);
+    }
   };
 
   const decryptPasswordItem = async (item) => {
@@ -766,6 +821,18 @@ function PasswordDetailsPanel({ onShareVault, onAddLogin, onBackToList }) {
                   >
                     <History size={16} />
                   </button>
+
+                  {canShare && (
+                    <button
+                      type="button"
+                      onClick={() => handleAction('share', item)}
+                      className="w-9 h-9 rounded-xl border border-slate-200 flex items-center justify-center hover:bg-emerald-50 text-slate-600 hover:text-emerald-600 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-emerald-900/30 dark:hover:text-emerald-400 transition"
+                      title="Share Item"
+                      aria-label="Share Item"
+                    >
+                      <Share2 size={16} />
+                    </button>
+                  )}
 
                   {canEdit && (
                     <button
@@ -1389,6 +1456,36 @@ function PasswordDetailsPanel({ onShareVault, onAddLogin, onBackToList }) {
             if (selectedVault?.id) {
               dispatch(fetchPasswordsByVault({ vaultId: selectedVault.id, folderId: selectedFolderId }));
             }
+          }}
+        />
+      )}
+
+      {shareModalOpen && selectedPasswordForShare && (
+        <SharePasswordModal
+          open={shareModalOpen}
+          password={selectedPasswordForShare}
+          loading={sharingLoading}
+          error={shareError}
+          onClose={() => {
+            setShareModalOpen(false);
+            setSelectedPasswordForShare(null);
+            setShareError('');
+          }}
+          onSubmit={handleShareSubmit}
+          onManageShares={() => {
+            setShareModalOpen(false);
+            setManageSharesOpen(true);
+          }}
+        />
+      )}
+
+      {manageSharesOpen && (selectedPasswordForShare || selectedPassword) && (
+        <ManagePasswordSharesModal
+          open={manageSharesOpen}
+          password={selectedPasswordForShare || selectedPassword}
+          onClose={() => {
+            setManageSharesOpen(false);
+            setSelectedPasswordForShare(null);
           }}
         />
       )}

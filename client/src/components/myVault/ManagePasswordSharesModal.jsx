@@ -13,8 +13,13 @@ function ManagePasswordSharesModal({ open, password, onClose, onRemoveShare }) {
     const fetchShares = async () => {
       try {
         setLoading(true);
-        const res = await api.get(`/my-vault/passwords/${password.id}/shares`);
-        setShares(res.data);
+        let res;
+        try {
+          res = await api.get(`/password-shares/${password.id}/shares`);
+        } catch {
+          res = await api.get(`/my-vault/passwords/${password.id}/shares`);
+        }
+        setShares(res.data || []);
       } catch (error) {
         console.error('Fetch password shares error:', error);
       } finally {
@@ -26,8 +31,16 @@ function ManagePasswordSharesModal({ open, password, onClose, onRemoveShare }) {
   }, [open, password]);
 
   const handleRemove = async (shareId) => {
-    await onRemoveShare(shareId);
-    setShares((prev) => prev.filter((item) => item.id !== shareId));
+    try {
+      if (onRemoveShare) {
+        await onRemoveShare(shareId);
+      } else {
+        await api.delete(`/password-shares/${shareId}`);
+      }
+      setShares((prev) => prev.filter((item) => item.id !== shareId));
+    } catch (err) {
+      console.error('Failed to remove share:', err);
+    }
   };
 
   if (!open) return null;
