@@ -620,15 +620,19 @@ const authSlice = createSlice({
     },
 
     setSessionRsaPrivateKey: (state, action) => {
-      state.sessionRsaPrivateKey = action.payload || null;
-      storeRsaPrivateKey(action.payload || null);
-      persistEncryptedSession(state.sessionMasterPassword, action.payload || null, state.sessionRsaPublicKey);
+      const cleanKey = action.payload ? JSON.parse(JSON.stringify(action.payload)) : null;
+      state.sessionRsaPrivateKey = cleanKey;
+      storeRsaPrivateKey(cleanKey);
+      const cleanPub = state.sessionRsaPublicKey ? JSON.parse(JSON.stringify(state.sessionRsaPublicKey)) : null;
+      persistEncryptedSession(state.sessionMasterPassword, cleanKey, cleanPub);
     },
 
     setSessionRsaPublicKey: (state, action) => {
-      state.sessionRsaPublicKey = action.payload || null;
-      storeRsaPublicKeyPersist(action.payload || null);
-      persistEncryptedSession(state.sessionMasterPassword, state.sessionRsaPrivateKey, action.payload || null);
+      const cleanKey = action.payload ? JSON.parse(JSON.stringify(action.payload)) : null;
+      state.sessionRsaPublicKey = cleanKey;
+      storeRsaPublicKeyPersist(cleanKey);
+      const cleanPriv = state.sessionRsaPrivateKey ? JSON.parse(JSON.stringify(state.sessionRsaPrivateKey)) : null;
+      persistEncryptedSession(state.sessionMasterPassword, cleanPriv, cleanKey);
     },
 
     showSessionWarning: (state, action) => {

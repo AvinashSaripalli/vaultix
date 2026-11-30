@@ -98,8 +98,24 @@ async function exportAesKey(key) {
   return JSON.stringify(jwk);
 }
 
-async function importAesKey(jwkStr) {
-  const jwk = JSON.parse(jwkStr);
+export function toPlainJwk(jwk) {
+  if (!jwk) return null;
+  if (typeof jwk === 'string') {
+    try {
+      return JSON.parse(jwk);
+    } catch {
+      return jwk;
+    }
+  }
+  try {
+    return JSON.parse(JSON.stringify(jwk));
+  } catch {
+    return jwk;
+  }
+}
+
+async function importAesKey(jwkInput) {
+  const jwk = typeof jwkInput === 'string' ? JSON.parse(jwkInput) : toPlainJwk(jwkInput);
   return window.crypto.subtle.importKey(
     'jwk',
     jwk,
@@ -518,7 +534,7 @@ export async function decryptPrivateKey(encryptedPrivateKey, masterPassword, sal
 async function importPublicKey(publicKeyJwk) {
   return window.crypto.subtle.importKey(
     'jwk',
-    publicKeyJwk,
+    toPlainJwk(publicKeyJwk),
     { name: 'RSA-OAEP', hash: 'SHA-256' },
     false,
     ['encrypt']
@@ -528,7 +544,7 @@ async function importPublicKey(publicKeyJwk) {
 async function importPrivateKey(privateKeyJwk) {
   return window.crypto.subtle.importKey(
     'jwk',
-    privateKeyJwk,
+    toPlainJwk(privateKeyJwk),
     { name: 'RSA-OAEP', hash: 'SHA-256' },
     false,
     ['decrypt']

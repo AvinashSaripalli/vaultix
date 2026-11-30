@@ -8,12 +8,15 @@ import {
   encryptFieldsWithAesKey,
   rsaEncrypt,
   unwrapItemKey,
+  decryptPrivateKey,
+  toPlainJwk,
 } from '../../utils/crypto';
 import {
   getMasterPassword,
   getSessionMasterPassword,
   getRsaPrivateKey,
 } from '../../utils/secureSession';
+import { setSessionRsaPrivateKey } from '../auth/authSlice';
 
 export const fetchSharedWithMe = createAsyncThunk(
   'sharedPasswords/fetchSharedWithMe',
@@ -52,9 +55,34 @@ export const sharePasswordToUser = createAsyncThunk(
         getMasterPassword() ||
         getSessionMasterPassword() ||
         state.auth?.sessionMasterPassword;
-      const rsaPrivateKey =
-        getRsaPrivateKey() ||
-        state.auth?.sessionRsaPrivateKey;
+
+      let rsaPrivateKey = null;
+      const rawKey = getRsaPrivateKey() || state.auth?.sessionRsaPrivateKey;
+      if (rawKey) {
+        try {
+          rsaPrivateKey = toPlainJwk(rawKey);
+        } catch {
+          rsaPrivateKey = null;
+        }
+      }
+
+      // Self-heal: if rsaPrivateKey is missing or corrupted/revoked proxy, recover directly from server keypair
+      if (!rsaPrivateKey && masterPassword && state.auth?.user?.id) {
+        try {
+          const kpRes = await api.get('/keypair');
+          if (kpRes.data?.encryptedPrivateKey) {
+            const recovered = await decryptPrivateKey(
+              kpRes.data.encryptedPrivateKey,
+              masterPassword,
+              kpRes.data.salt
+            );
+            rsaPrivateKey = toPlainJwk(recovered);
+            thunkAPI.dispatch(setSessionRsaPrivateKey(rsaPrivateKey));
+          }
+        } catch (recoverErr) {
+          console.warn('Key recovery in sharePasswordToUser failed:', recoverErr);
+        }
+      }
 
       if (!rsaPrivateKey && !masterPassword) {
         return thunkAPI.rejectWithValue(

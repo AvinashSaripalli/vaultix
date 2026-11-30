@@ -336,22 +336,35 @@ function PasswordDetailsPanel({ onShareVault, onAddLogin, onBackToList }) {
     let rsaPrivateKey = sessionRsaPrivateKey;
     let rsaPublicKey = sessionRsaPublicKey;
 
-    // Self-heal: if session keys were lost (refresh, stale unlock), recover
+    // Validate that rsaPrivateKey is not a revoked proxy or broken reference
+    let isKeyHealthy = false;
+    if (rsaPrivateKey) {
+      try {
+        const testAlg = rsaPrivateKey.alg;
+        isKeyHealthy = true;
+      } catch {
+        isKeyHealthy = false;
+        rsaPrivateKey = null;
+      }
+    }
+
+    // Self-heal: if session keys were lost or revoked, recover
     // them from the server-stored keypair using the session master password.
-    if ((!rsaPrivateKey || !rsaPublicKey) && user?.id && sessionMasterPassword) {
+    if ((!rsaPrivateKey || !rsaPublicKey || !isKeyHealthy) && user?.id && sessionMasterPassword) {
       try {
         const kpRes = await api.get('/keypair', {
           headers: { Authorization: `Bearer ${token}` },
         });
         if (kpRes.data?.encryptedPrivateKey) {
-          rsaPrivateKey = await decryptPrivateKey(
+          const recoveredPriv = await decryptPrivateKey(
             kpRes.data.encryptedPrivateKey,
             sessionMasterPassword,
             kpRes.data.salt
           );
+          rsaPrivateKey = JSON.parse(JSON.stringify(recoveredPriv));
           dispatch(setSessionRsaPrivateKey(rsaPrivateKey));
           if (kpRes.data.publicKey) {
-            rsaPublicKey = kpRes.data.publicKey;
+            rsaPublicKey = JSON.parse(JSON.stringify(kpRes.data.publicKey));
             dispatch(setSessionRsaPublicKey(rsaPublicKey));
           }
         }

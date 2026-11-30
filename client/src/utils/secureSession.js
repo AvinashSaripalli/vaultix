@@ -58,11 +58,27 @@ async function getSessionCryptoKey() {
   return window.crypto.subtle.importKey('raw', hash, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']);
 }
 
+function sanitizeKey(val) {
+  if (!val) return null;
+  if (typeof val === 'string') {
+    try {
+      return JSON.parse(val);
+    } catch {
+      return val;
+    }
+  }
+  try {
+    return JSON.parse(JSON.stringify(val));
+  } catch {
+    return val;
+  }
+}
+
 export async function persistEncryptedSession(sessionMp, rsaPriv, rsaPub) {
   try {
     if (sessionMp !== undefined) store.sessionMasterPassword = sessionMp || null;
-    if (rsaPriv !== undefined) store.rsaPrivateKey = rsaPriv || null;
-    if (rsaPub !== undefined) store.rsaPublicKey = rsaPub || null;
+    if (rsaPriv !== undefined) store.rsaPrivateKey = sanitizeKey(rsaPriv);
+    if (rsaPub !== undefined) store.rsaPublicKey = sanitizeKey(rsaPub);
 
     if (!store.sessionMasterPassword && !store.rsaPrivateKey) {
       sessionStorage.removeItem(ENC_SESSION_STORAGE_KEY);
@@ -154,7 +170,7 @@ export function getRsaPrivateKey() {
 }
 
 export function setRsaPrivateKey(value) {
-  store.rsaPrivateKey = value || null;
+  store.rsaPrivateKey = sanitizeKey(value);
 }
 
 export function getRsaPublicKey() {
@@ -162,7 +178,7 @@ export function getRsaPublicKey() {
 }
 
 export function setRsaPublicKey(value) {
-  store.rsaPublicKey = value || null;
+  store.rsaPublicKey = sanitizeKey(value);
 }
 
 export function getSessionMasterPassword() {

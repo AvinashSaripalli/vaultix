@@ -21,6 +21,7 @@ import {
   decryptText,
   decryptFields,
   decryptFieldsWithAesKey,
+  toPlainJwk,
 } from '../../utils/crypto';
 import {
   getMasterPassword,
@@ -101,7 +102,15 @@ function SharePasswordModal({
       getMasterPassword() ||
       getSessionMasterPassword() ||
       authState.sessionMasterPassword;
-    const rsaPrivateKey = getRsaPrivateKey() || authState.sessionRsaPrivateKey;
+    const rawKey = getRsaPrivateKey() || authState.sessionRsaPrivateKey;
+    let rsaPrivateKey = null;
+    if (rawKey) {
+      try {
+        rsaPrivateKey = toPlainJwk(rawKey);
+      } catch {
+        rsaPrivateKey = null;
+      }
+    }
     const salt = authState.user?.encryptionSalt;
 
     let decPassword = '';
