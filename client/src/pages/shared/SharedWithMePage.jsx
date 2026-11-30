@@ -5,6 +5,9 @@ import {
   ChevronLeft,
   ChevronRight,
   User,
+  Building2,
+  Folder,
+  UserCheck,
 } from 'lucide-react';
 import { useDispatch, useSelector } from 'react-redux';
 import AppLayout from '../../components/layout/AppLayout';
@@ -44,6 +47,15 @@ function getPaginationItems(current, total) {
   return [1, 'ellipsis-start', current - 1, current, current + 1, 'ellipsis-end', total];
 }
 
+export function getShareOrigin(item) {
+  const pwd = item?.password || {};
+  const vType = pwd.vault?.type;
+  if (vType === 'ORGANIZATION' || vType === 'COMPANY' || Boolean(pwd.folderId) || Boolean(pwd.folder)) {
+    return 'COMPANY';
+  }
+  return 'PERSONAL';
+}
+
 function SharedWithMePage() {
   const dispatch = useDispatch();
   const { sharedWithMe, loading, error } = useSelector((state) => state.sharedPasswords);
@@ -52,6 +64,7 @@ function SharedWithMePage() {
   );
 
   const [searchTerm, setSearchTerm] = useState('');
+  const [originFilter, setOriginFilter] = useState('ALL'); // 'ALL' | 'COMPANY' | 'PERSONAL'
   const [selectedShareId, setSelectedShareId] = useState(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -78,24 +91,37 @@ function SharedWithMePage() {
     dispatch(fetchSharedWithMe());
   }, [dispatch]);
 
+  const totalCount = sharedWithMe.length;
+  const companyCount = useMemo(() => {
+    return sharedWithMe.filter((i) => getShareOrigin(i) === 'COMPANY').length;
+  }, [sharedWithMe]);
+  const personalCount = useMemo(() => {
+    return sharedWithMe.filter((i) => getShareOrigin(i) === 'PERSONAL').length;
+  }, [sharedWithMe]);
+
   const filteredItems = useMemo(() => {
     const q = searchTerm.toLowerCase().trim();
     return sharedWithMe.filter((i) => {
+      const origin = getShareOrigin(i);
+      if (originFilter === 'COMPANY' && origin !== 'COMPANY') return false;
+      if (originFilter === 'PERSONAL' && origin !== 'PERSONAL') return false;
+
       if (!q) return true;
       return (
         i.password?.name?.toLowerCase().includes(q) ||
         i.password?.login?.toLowerCase().includes(q) ||
         i.password?.url?.toLowerCase().includes(q) ||
+        i.password?.folder?.name?.toLowerCase().includes(q) ||
         i.sharedBy?.fullName?.toLowerCase().includes(q) ||
         i.sharedBy?.email?.toLowerCase().includes(q)
       );
     });
-  }, [sharedWithMe, searchTerm]);
+  }, [sharedWithMe, searchTerm, originFilter]);
 
-  // Reset page when search changes
+  // Reset page when search or origin filter changes
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchTerm]);
+  }, [searchTerm, originFilter]);
 
   const totalItems = filteredItems.length;
   const isAll = pageSize === 'all';
@@ -354,15 +380,61 @@ function SharedWithMePage() {
                 <div className="bg-white p-3 sm:p-4 border-r border-slate-200 dark:bg-slate-800 dark:border-slate-700 flex flex-col justify-between min-h-[640px] h-full min-w-0">
                   <div>
                     {/* Search items... input */}
-                    <div className="relative mb-3">
+                    <div className="relative mb-2.5">
                       <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
                       <input
                         type="text"
-                        placeholder="Search items..."
+                        placeholder="Search items, folders, users..."
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
                         className="w-full h-9 rounded-xl border border-slate-200 bg-slate-50 pl-8.5 pr-3 text-xs sm:text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 dark:bg-slate-800/50 dark:border-slate-700 dark:text-slate-100"
                       />
+                    </div>
+
+                    {/* Origin Filter Tabs (Option 1) */}
+                    <div className="grid grid-cols-3 p-1 bg-slate-100 dark:bg-slate-700/60 rounded-xl mb-3 text-[11px] font-semibold">
+                      <button
+                        type="button"
+                        onClick={() => setOriginFilter('ALL')}
+                        className={`py-1 px-1.5 rounded-lg flex items-center justify-center gap-1 transition ${
+                          originFilter === 'ALL'
+                            ? 'bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-2xs font-bold'
+                            : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                        }`}
+                      >
+                        <span>All</span>
+                        <span className="text-[10px] opacity-75">({totalCount})</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setOriginFilter('COMPANY')}
+                        className={`py-1 px-1.5 rounded-lg flex items-center justify-center gap-1 transition ${
+                          originFilter === 'COMPANY'
+                            ? 'bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-2xs font-bold'
+                            : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                        }`}
+                        title="Shared from Company Vault Folders"
+                      >
+                        <Building2 size={11} className="shrink-0" />
+                        <span className="truncate">Company</span>
+                        <span className="text-[10px] opacity-75">({companyCount})</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setOriginFilter('PERSONAL')}
+                        className={`py-1 px-1.5 rounded-lg flex items-center justify-center gap-1 transition ${
+                          originFilter === 'PERSONAL'
+                            ? 'bg-white dark:bg-slate-800 text-purple-600 dark:text-purple-400 shadow-2xs font-bold'
+                            : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+                        }`}
+                        title="Shared from Personal Vaults"
+                      >
+                        <UserCheck size={11} className="shrink-0" />
+                        <span className="truncate">Personal</span>
+                        <span className="text-[10px] opacity-75">({personalCount})</span>
+                      </button>
                     </div>
 
                     {/* NAME (totalItems) Header */}
@@ -380,12 +452,14 @@ function SharedWithMePage() {
                       )}
                     </div>
 
-                    {/* Items List (Card buttons matching Company Vault) */}
+                    {/* Items List (Card buttons with distinct Company vs Personal badges) */}
                     <div className="space-y-2">
                       {paginatedItems.map((item) => {
                         const active = item.id === selectedShareId;
                         const pwd = item.password || {};
                         const meta = getItemTypeMeta(pwd?.type);
+                        const isCompany = getShareOrigin(item) === 'COMPANY';
+                        const folderName = pwd.folder?.name;
 
                         return (
                           <button
@@ -396,6 +470,10 @@ function SharedWithMePage() {
                               handleSelectShare(item);
                             }}
                             className={`w-full text-left p-3 rounded-2xl border transition-all active:scale-[0.99] flex items-center gap-3 min-w-0 ${
+                              isCompany
+                                ? 'border-l-4 border-l-indigo-500 dark:border-l-indigo-400'
+                                : 'border-l-4 border-l-purple-500 dark:border-l-purple-400'
+                            } ${
                               active
                                 ? 'bg-indigo-50/90 border-indigo-300 shadow-sm ring-1 ring-indigo-400/20 dark:bg-indigo-950/40 dark:border-indigo-600 dark:ring-indigo-500/20'
                                 : 'bg-white border-slate-200/90 hover:border-slate-300 hover:bg-slate-50/80 dark:bg-slate-800 dark:border-slate-700/80 dark:hover:border-slate-600 dark:hover:bg-slate-750/70 shadow-2xs'
@@ -404,22 +482,53 @@ function SharedWithMePage() {
                             <ItemServiceIcon name={pwd.name} type={pwd.type} size="md" />
 
                             <div className="flex-1 min-w-0">
-                              {/* Line 1: Bold title + Category Badge right aligned */}
+                              {/* Line 1: Title + Origin Badge + Category Badge */}
                               <div className="flex items-center justify-between gap-1.5 min-w-0">
                                 <span className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate tracking-tight">
                                   {pwd.name || 'Untitled'}
                                 </span>
-                                <ItemTypeBadge type={pwd.type} size="xs" />
+                                <div className="flex items-center gap-1 shrink-0">
+                                  {isCompany ? (
+                                    <span
+                                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200/80 dark:bg-indigo-950/50 dark:text-indigo-300 dark:border-indigo-800/60"
+                                      title="Company Vault item"
+                                    >
+                                      <Building2 size={10} />
+                                      <span>Company</span>
+                                    </span>
+                                  ) : (
+                                    <span
+                                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200/80 dark:bg-purple-950/50 dark:text-purple-300 dark:border-purple-800/60"
+                                      title="Personal Vault item"
+                                    >
+                                      <UserCheck size={10} />
+                                      <span>Personal</span>
+                                    </span>
+                                  )}
+                                  <ItemTypeBadge type={pwd.type} size="xs" />
+                                </div>
                               </div>
 
-                              {/* Line 2: Full email / account + Shared By pill */}
-                              <div className="flex items-center justify-between gap-2 mt-1 min-w-0">
-                                <span className="text-xs text-slate-500 dark:text-slate-400 font-medium truncate min-w-0">
-                                  {pwd.login || (pwd.type === 'CARD' ? 'Card details' : meta.label)}
-                                </span>
+                              {/* Line 2: Login or Account details */}
+                              <div className="text-xs text-slate-500 dark:text-slate-400 font-medium truncate mt-0.5">
+                                {pwd.login || (pwd.type === 'CARD' ? 'Card details' : meta.label)}
+                              </div>
+
+                              {/* Line 3: Folder name breadcrumb tag & Shared By */}
+                              <div className="flex items-center justify-between gap-1.5 mt-1.5 min-w-0 text-[10px]">
+                                {isCompany && folderName ? (
+                                  <span className="inline-flex items-center gap-1 text-indigo-600 dark:text-indigo-400 truncate font-semibold bg-indigo-50/60 dark:bg-indigo-950/30 px-1.5 py-0.5 rounded">
+                                    <Folder size={10} className="shrink-0" />
+                                    <span className="truncate">{folderName}</span>
+                                  </span>
+                                ) : (
+                                  <span className="text-slate-400 dark:text-slate-500 truncate font-medium">
+                                    {isCompany ? 'Company Root' : 'Personal Peer'}
+                                  </span>
+                                )}
 
                                 <span
-                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-amber-50 text-amber-800 border border-amber-200/80 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/60 truncate max-w-[95px] shrink-0"
+                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-amber-50 text-amber-800 border border-amber-200/80 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/60 truncate max-w-[100px] shrink-0"
                                   title={`Shared by ${item.sharedBy?.fullName || 'User'}`}
                                 >
                                   <User size={9} className="text-amber-600 dark:text-amber-400 shrink-0" />

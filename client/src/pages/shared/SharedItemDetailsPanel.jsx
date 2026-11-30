@@ -13,6 +13,9 @@ import {
   Clock,
   Lock,
   Key,
+  Building2,
+  Folder,
+  UserCheck,
 } from 'lucide-react';
 import ItemServiceIcon from '../../components/common/ItemServiceIcon';
 import ItemTypeBadge from '../../components/myVault/ItemTypeBadge';
@@ -57,6 +60,79 @@ export default function SharedItemDetailsPanel({
   const passwordEntry = item.password || {};
   const itemType = passwordEntry.type || 'LOGIN';
   const typeMeta = getItemTypeMeta(itemType);
+  const isCompany =
+    passwordEntry.vault?.type === 'ORGANIZATION' ||
+    passwordEntry.vault?.type === 'COMPANY' ||
+    Boolean(passwordEntry.folderId) ||
+    Boolean(passwordEntry.folder);
+  const folderName = passwordEntry.folder?.name;
+
+  const formatDate = (dateStr) => {
+    if (!dateStr) return 'Recently';
+    try {
+      const d = new Date(dateStr);
+      return d.toLocaleDateString(undefined, {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      });
+    } catch {
+      return 'Recently';
+    }
+  };
+
+  const renderOriginBanner = () => {
+    return isCompany ? (
+      <div className="rounded-2xl border border-indigo-200/80 bg-indigo-50/40 dark:border-indigo-800/50 dark:bg-indigo-950/20 p-3.5 sm:p-4 mb-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-600 text-white shadow-xs">
+              <Building2 size={13} />
+              <span>Company Vault</span>
+            </span>
+            {folderName && (
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-white text-indigo-800 border border-indigo-200 dark:bg-slate-800 dark:text-indigo-300 dark:border-indigo-800">
+                <Folder size={12} className="text-indigo-500" />
+                <span>Folder: {folderName}</span>
+              </span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 px-2 py-0.5 rounded-md w-fit">
+            <ShieldCheck size={12} />
+            <span>Direct Item Access • Zero-Knowledge E2EE</span>
+          </div>
+        </div>
+
+        <p className="text-xs text-slate-600 dark:text-slate-400 mt-2.5 leading-relaxed">
+          This credential was shared directly from the company folder <strong>&ldquo;{folderName || 'Company Vault'}&rdquo;</strong> by <strong>{item.sharedBy?.fullName || 'User'}</strong> ({item.sharedBy?.email || ''}) on {formatDate(item.createdAt)}. You have access to this individual item only; the rest of the parent folder remains private.
+        </p>
+      </div>
+    ) : (
+      <div className="rounded-2xl border border-purple-200/80 bg-purple-50/40 dark:border-purple-800/50 dark:bg-purple-950/20 p-3.5 sm:p-4 mb-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold bg-purple-600 text-white shadow-xs">
+              <UserCheck size={13} />
+              <span>Personal Vault</span>
+            </span>
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-white text-purple-800 border border-purple-200 dark:bg-slate-800 dark:text-purple-300 dark:border-purple-800">
+              <span>From {item.sharedBy?.fullName || 'User'}&apos;s Vault</span>
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 px-2 py-0.5 rounded-md w-fit">
+            <ShieldCheck size={12} />
+            <span>Peer-to-Peer • Zero-Knowledge E2EE</span>
+          </div>
+        </div>
+
+        <p className="text-xs text-slate-600 dark:text-slate-400 mt-2.5 leading-relaxed">
+          This credential was shared directly from <strong>{item.sharedBy?.fullName || 'User'}</strong>&apos;s personal vault ({item.sharedBy?.email || ''}) on {formatDate(item.createdAt)} using RSA-OAEP end-to-end encryption.
+        </p>
+      </div>
+    );
+  };
 
   if (!isUnlocked) {
     return (
@@ -90,6 +166,9 @@ export default function SharedItemDetailsPanel({
             </div>
           </div>
         </div>
+
+        {/* Origin & Security Context Banner */}
+        {renderOriginBanner()}
 
         {/* Locked Card */}
         <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-8 sm:p-12 text-center dark:border-slate-700 dark:bg-slate-800/40 flex flex-col items-center justify-center my-6 shadow-xs">
@@ -159,20 +238,6 @@ export default function SharedItemDetailsPanel({
     setRevealedFields((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
-  const formatDate = (dateStr) => {
-    if (!dateStr) return 'Recently';
-    try {
-      const d = new Date(dateStr);
-      return d.toLocaleDateString(undefined, {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-      });
-    } catch {
-      return 'Recently';
-    }
-  };
-
   return (
     <div className="space-y-5 sm:space-y-6 min-w-0">
       {/* Mobile Back Button */}
@@ -238,6 +303,9 @@ export default function SharedItemDetailsPanel({
           )}
         </div>
       </div>
+
+      {/* Origin & Security Context Banner */}
+      {renderOriginBanner()}
 
       {/* Tabs Row (Matching Company Vault Credentials & Fields vs Security) */}
       <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-700 pb-3">
