@@ -17,6 +17,7 @@ import {
   RefreshCw,
   KeyRound,
   Share2,
+  Users,
   X,
   RotateCcw,
   Activity,
@@ -377,7 +378,7 @@ function PasswordDetailsPanel({ onShareVault, onAddLogin, onBackToList }) {
   };
 
   const handleShareSubmit = async (userId) => {
-    if (!selectedPasswordForShare) return;
+    if (!selectedPasswordForShare) return false;
     try {
       setSharingLoading(true);
       setShareError('');
@@ -391,13 +392,16 @@ function PasswordDetailsPanel({ onShareVault, onAddLogin, onBackToList }) {
       );
       if (sharePasswordToUser.rejected.match(res)) {
         setShareError(res.payload || 'Failed to share password');
-        return;
+        return false;
       }
       showToast('Password shared successfully', 'success');
-      setShareModalOpen(false);
-      setSelectedPasswordForShare(null);
+      if (selectedVault?.id) {
+        dispatch(fetchPasswordsByVault(selectedVault.id));
+      }
+      return true;
     } catch (err) {
       setShareError(err.message || 'Failed to share password');
+      return false;
     } finally {
       setSharingLoading(false);
     }
@@ -807,6 +811,17 @@ function PasswordDetailsPanel({ onShareVault, onAddLogin, onBackToList }) {
                         <ShieldCheck size={12} />
                         Secured
                       </span>
+                    )}
+                    {item.shares && item.shares.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => handleAction('share', item)}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/80 px-2.5 py-0.5 text-[11px] font-semibold hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition cursor-pointer shrink-0"
+                        title="Directly shared with team members — click to manage access"
+                      >
+                        <Users size={12} />
+                        <span>Shared ({item.shares.length})</span>
+                      </button>
                     )}
                   </div>
                   {(item.createdBy?.fullName || item.createdBy?.email) && (
@@ -1485,6 +1500,11 @@ function PasswordDetailsPanel({ onShareVault, onAddLogin, onBackToList }) {
             setShareError('');
           }}
           onSubmit={handleShareSubmit}
+          onShareMutated={() => {
+            if (selectedVault?.id) {
+              dispatch(fetchPasswordsByVault(selectedVault.id));
+            }
+          }}
           onManageShares={() => {
             setShareModalOpen(false);
             setManageSharesOpen(true);

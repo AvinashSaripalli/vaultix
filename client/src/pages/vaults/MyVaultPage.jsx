@@ -296,7 +296,7 @@ function MyVaultPage() {
   };
 
   const handleSharePassword = async (userId) => {
-    if (!selectedPassword) return;
+    if (!selectedPassword) return false;
 
     const result = await dispatch(
       sharePasswordToUser({
@@ -307,9 +307,10 @@ function MyVaultPage() {
     );
 
     if (sharePasswordToUser.fulfilled.match(result)) {
-      setShareModalOpen(false);
-      setSelectedPassword(null);
+      dispatch(fetchMyVault());
+      return true;
     }
+    return false;
   };
 
   const handleManageShares = (password) => {
@@ -543,6 +544,7 @@ function MyVaultPage() {
             setSelectedPassword(null);
           }}
           onSubmit={handleSharePassword}
+          onShareMutated={() => dispatch(fetchMyVault())}
         />
 
         <ManagePasswordSharesModal

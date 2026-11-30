@@ -538,6 +538,15 @@ const getPasswordsByVault = async (req, res) => {
           createdBy: {
             select: { id: true, fullName: true, email: true, encryptionSalt: true },
           },
+          shares: {
+            select: {
+              id: true,
+              sharedWithId: true,
+              sharedWith: {
+                select: { id: true, fullName: true, email: true },
+              },
+            },
+          },
         },
         orderBy: { createdAt: 'desc' },
       });
@@ -604,6 +613,15 @@ const getPasswordsByVault = async (req, res) => {
             createdBy: {
               select: { id: true, fullName: true, email: true, encryptionSalt: true },
             },
+            shares: {
+              select: {
+                id: true,
+                sharedWithId: true,
+                sharedWith: {
+                  select: { id: true, fullName: true, email: true },
+                },
+              },
+            },
           },
           orderBy: { createdAt: 'desc' },
         });
@@ -630,6 +648,15 @@ const getPasswordById = async (req, res) => {
         vault: true,
         createdBy: {
           select: { id: true, fullName: true, email: true, encryptionSalt: true },
+        },
+        shares: {
+          select: {
+            id: true,
+            sharedWithId: true,
+            sharedWith: {
+              select: { id: true, fullName: true, email: true },
+            },
+          },
         },
       },
     });

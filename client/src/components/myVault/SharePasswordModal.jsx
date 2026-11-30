@@ -6,10 +6,13 @@ import {
   Link2,
   Copy,
   Check,
-  Clock,
   Flame,
   ShieldCheck,
   UserCheck,
+  Users,
+  Trash2,
+  Loader2,
+  AlertCircle,
 } from 'lucide-react';
 import api from '../../services/api';
 import ModalPortal, { ModalBackdrop } from '../common/ModalPortal';
@@ -29,6 +32,7 @@ import {
   getRsaPrivateKey,
 } from '../../utils/secureSession';
 import { secureCopyText } from '../../utils/clipboard';
+import { showToast } from '../../utils/toast';
 
 function SharePasswordModal({
   open,
@@ -38,6 +42,7 @@ function SharePasswordModal({
   onClose,
   onSubmit,
   onManageShares,
+  onShareMutated,
 }) {
   const authState = useSelector((state) => state.auth);
   const [activeTab, setActiveTab] = useState('user'); // 'user' | 'link'
@@ -48,6 +53,11 @@ function SharePasswordModal({
   const [fetchingUsers, setFetchingUsers] = useState(false);
   const [localError, setLocalError] = useState('');
 
+  // Active shares state (Unified Manage Access)
+  const [activeShares, setActiveShares] = useState([]);
+  const [loadingShares, setLoadingShares] = useState(false);
+  const [revokingShareId, setRevokingShareId] = useState(null);
+
   // Secure Link state
   const [linkExpiration, setLinkExpiration] = useState('24h'); // '1h', '24h', '7d'
   const [linkMaxViews, setLinkMaxViews] = useState('1'); // '1', '5', '100'
@@ -55,12 +65,31 @@ function SharePasswordModal({
   const [generatedLink, setGeneratedLink] = useState('');
   const [linkCopied, setLinkCopied] = useState(false);
 
+  const fetchActiveShares = async () => {
+    if (!password?.id) return;
+    try {
+      setLoadingShares(true);
+      let res;
+      try {
+        res = await api.get(`/password-shares/${password.id}/shares`);
+      } catch {
+        res = await api.get(`/my-vault/passwords/${password.id}/shares`);
+      }
+      setActiveShares(res.data || []);
+    } catch (err) {
+      console.error('Failed to fetch active shares:', err);
+    } finally {
+      setLoadingShares(false);
+    }
+  };
+
   useEffect(() => {
     if (!open) {
       setGeneratedLink('');
       setLinkCopied(false);
       setLocalError('');
       setSelectedUserId('');
+      setActiveShares([]);
       return;
     }
 
@@ -78,7 +107,8 @@ function SharePasswordModal({
     };
 
     fetchUsers();
-  }, [open]);
+    fetchActiveShares();
+  }, [open, password?.id]);
 
   const handleClose = () => {
     setSelectedUserId('');
@@ -88,13 +118,35 @@ function SharePasswordModal({
     onClose();
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!selectedUserId) {
-      setLocalError('Please select a user');
+      setLocalError('Please select a user to share with');
       return;
     }
-    onSubmit(selectedUserId);
-    setSelectedUserId('');
+    setLocalError('');
+    if (onSubmit) {
+      const success = await onSubmit(selectedUserId);
+      if (success !== false) {
+        setSelectedUserId('');
+        await fetchActiveShares();
+        if (onShareMutated) onShareMutated();
+      }
+    }
+  };
+
+  const handleRevokeShare = async (shareId, userName) => {
+    try {
+      setRevokingShareId(shareId);
+      await api.delete(`/password-shares/${shareId}`);
+      setActiveShares((prev) => prev.filter((item) => item.id !== shareId));
+      showToast(`Access revoked for ${userName || 'user'}`, 'success');
+      if (onShareMutated) onShareMutated();
+    } catch (err) {
+      console.error('Failed to remove share:', err);
+      showToast(err.response?.data?.message || 'Failed to revoke share access', 'error');
+    } finally {
+      setRevokingShareId(null);
+    }
   };
 
   const decryptItemForLink = async () => {
@@ -195,23 +247,32 @@ function SharePasswordModal({
 
   if (!open) return null;
 
+  // Filter out users who already have direct access so they cannot be double-added
+  const activeSharedUserIds = new Set(activeShares.map((s) => s.sharedWithId || s.sharedWith?.id));
+  const availableUsers = users.filter((u) => !activeSharedUserIds.has(u.id));
+
   return (
     <ModalPortal open={open} onClose={handleClose}>
       <ModalBackdrop onClose={handleClose} disableBackdropClick={true}>
         <div
-          className="w-full max-w-md bg-white dark:bg-slate-800 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-700 p-6 my-auto"
+          className="w-full max-w-lg bg-white dark:bg-slate-800 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-700 p-5 sm:p-6 my-auto"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Header */}
           <div className="flex items-center justify-between mb-4">
-            <h2 className="text-xl font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-              <Share2 size={20} className="text-indigo-600 dark:text-indigo-400" />
-              <span>Share Password</span>
-            </h2>
+            <div className="min-w-0">
+              <h2 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                <Share2 size={20} className="text-indigo-600 dark:text-indigo-400 shrink-0" />
+                <span className="truncate">Share & Manage Access</span>
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Zero-knowledge end-to-end encrypted item sharing
+              </p>
+            </div>
 
             <button
               onClick={handleClose}
-              className="text-slate-400 hover:text-slate-600 dark:text-slate-400 dark:hover:text-slate-200 transition"
+              className="p-1.5 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-700 transition"
               aria-label="Close"
             >
               <X size={20} />
@@ -233,7 +294,12 @@ function SharePasswordModal({
               }`}
             >
               <UserCheck size={14} />
-              <span>Team Member</span>
+              <span>Team Members</span>
+              {activeShares.length > 0 && (
+                <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
+                  {activeShares.length}
+                </span>
+              )}
             </button>
             <button
               type="button"
@@ -248,96 +314,188 @@ function SharePasswordModal({
               }`}
             >
               <Link2 size={14} />
-              <span>Secure Link (Send)</span>
+              <span>One-Time Link (Send)</span>
             </button>
           </div>
 
           {/* Item Preview Card */}
-          <div className="rounded-xl bg-slate-50 p-3.5 mb-4 dark:bg-slate-750/70 border border-slate-150 dark:border-slate-700/80">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Target Item</p>
-            <p className="font-semibold text-slate-900 dark:text-slate-100 text-sm mt-0.5 truncate">
-              {password?.name}
-            </p>
-            {password?.login && (
-              <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
-                {password.login}
+          <div className="rounded-2xl bg-slate-50 dark:bg-slate-750/70 p-3.5 mb-4 border border-slate-200/80 dark:border-slate-700/80 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Target Item</p>
+              <p className="font-semibold text-slate-900 dark:text-slate-100 text-sm mt-0.5 truncate">
+                {password?.name}
               </p>
-            )}
+              {password?.login && (
+                <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                  {password.login}
+                </p>
+              )}
+            </div>
+            <div className="text-right shrink-0">
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300 border border-indigo-200/60 dark:border-indigo-800/60">
+                <Users size={12} />
+                <span>{activeShares.length} Direct {activeShares.length === 1 ? 'Share' : 'Shares'}</span>
+              </span>
+            </div>
           </div>
 
           {(localError || error) && (
-            <div className="mb-4 rounded-xl bg-red-50 border border-red-200 px-4 py-3 dark:bg-red-900/20 dark:border-red-800">
+            <div className="mb-4 rounded-xl bg-red-50 border border-red-200 px-4 py-3 dark:bg-red-900/20 dark:border-red-800 flex items-center gap-2">
+              <AlertCircle size={16} className="text-red-600 dark:text-red-400 shrink-0" />
               <p className="text-xs text-red-600 dark:text-red-400">{localError || error}</p>
             </div>
           )}
 
-          {/* TAB 1: User Direct Sharing */}
+          {/* TAB 1: User Direct Sharing & Access Management */}
           {activeTab === 'user' && (
-            <div>
+            <div className="space-y-5">
+              {/* Add user form */}
               <div>
                 <label className="text-xs font-semibold text-slate-700 mb-1.5 block dark:text-slate-300">
-                  Select Recipient
+                  Share with a team member
                 </label>
 
-                <select
-                  value={selectedUserId}
-                  onChange={(e) => setSelectedUserId(e.target.value)}
-                  className="w-full border border-slate-300 bg-white text-slate-800 rounded-xl px-3.5 py-2.5 text-sm outline-none dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100 focus:border-indigo-500 transition"
-                >
-                  <option value="">
-                    {fetchingUsers ? 'Loading team members...' : 'Choose a team member'}
-                  </option>
-
-                  {users.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.fullName} {item.email ? `(${item.email})` : ''}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="mt-3.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/25 border border-emerald-200/70 dark:border-emerald-800/50 p-3">
-                <div className="flex items-start gap-2 text-emerald-800 dark:text-emerald-300">
-                  <ShieldCheck size={16} className="shrink-0 mt-0.5" />
-                  <p className="text-[11px] leading-relaxed">
-                    <strong>Zero-Knowledge E2EE:</strong> This item is re-wrapped with the recipient&apos;s public RSA key. They will only see this individual item in &ldquo;Shared with Me&rdquo; without gaining access to any other items in this folder or vault.
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between gap-3 mt-5">
-                {onManageShares ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      handleClose();
-                      onManageShares();
-                    }}
-                    className="text-xs font-semibold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300 transition"
-                  >
-                    Manage active shares &rarr;
-                  </button>
-                ) : <div />}
-
                 <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={handleClose}
-                    className="px-4 py-2 rounded-xl border border-slate-300 bg-white dark:bg-slate-800 text-slate-700 text-xs font-semibold hover:bg-slate-50 dark:border-slate-600 dark:text-slate-300 dark:hover:bg-slate-700 transition"
+                  <select
+                    value={selectedUserId}
+                    onChange={(e) => setSelectedUserId(e.target.value)}
+                    className="flex-1 border border-slate-300 bg-white text-slate-800 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm outline-none dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100 focus:border-indigo-500 transition"
                   >
-                    Cancel
-                  </button>
+                    <option value="">
+                      {fetchingUsers ? 'Loading team members...' : 'Choose a team member...'}
+                    </option>
+
+                    {availableUsers.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.fullName} {item.email ? `(${item.email})` : ''}
+                      </option>
+                    ))}
+                  </select>
 
                   <button
                     type="button"
                     onClick={handleSubmit}
-                    disabled={loading || fetchingUsers}
-                    className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 disabled:opacity-60 flex items-center gap-1.5 transition shadow-sm"
+                    disabled={loading || fetchingUsers || !selectedUserId}
+                    className="h-10 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold transition shadow-sm disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5 shrink-0"
                   >
-                    <Share2 size={14} />
-                    {loading ? 'Sharing...' : 'Share Item'}
+                    {loading ? (
+                      <>
+                        <Loader2 size={14} className="animate-spin" />
+                        <span>Sharing...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Share2 size={14} />
+                        <span>Share</span>
+                      </>
+                    )}
                   </button>
                 </div>
+
+                <div className="mt-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/25 border border-emerald-200/70 dark:border-emerald-800/50 p-2.5">
+                  <div className="flex items-start gap-2 text-emerald-800 dark:text-emerald-300">
+                    <ShieldCheck size={15} className="shrink-0 mt-0.5" />
+                    <p className="text-[11px] leading-relaxed">
+                      <strong>Zero-Knowledge E2EE:</strong> This item is wrapped using the recipient's public key. They can only see this item; the parent folder remains private.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Direct Access List */}
+              <div className="border-t border-slate-200 dark:border-slate-700 pt-4">
+                <div className="flex items-center justify-between mb-2.5">
+                  <div className="flex items-center gap-2">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                      Who Has Direct Access
+                    </h3>
+                    <span className="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300">
+                      {activeShares.length}
+                    </span>
+                  </div>
+                </div>
+
+                {loadingShares ? (
+                  <div className="py-6 flex flex-col items-center justify-center text-slate-400 text-xs gap-2">
+                    <Loader2 size={18} className="animate-spin text-indigo-500" />
+                    <span>Loading shared members...</span>
+                  </div>
+                ) : activeShares.length === 0 ? (
+                  <div className="py-6 px-4 rounded-2xl bg-slate-50/60 dark:bg-slate-750/40 border border-dashed border-slate-200 dark:border-slate-700 text-center">
+                    <UserCheck size={24} className="mx-auto text-slate-400 mb-1" />
+                    <p className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                      No individual direct shares yet
+                    </p>
+                    <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
+                      Users with folder-level access can access according to their folder permissions.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-2 max-h-56 overflow-y-auto pr-1 scrollbar-thin">
+                    {activeShares.map((share) => {
+                      const targetUser = share.sharedWith;
+                      const initials = (targetUser?.fullName || targetUser?.email || 'U')
+                        .split(' ')
+                        .map((p) => p[0])
+                        .slice(0, 2)
+                        .join('')
+                        .toUpperCase();
+                      const isRevoking = revokingShareId === share.id;
+
+                      return (
+                        <div
+                          key={share.id}
+                          className="flex items-center justify-between p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-750 hover:border-slate-300 dark:hover:border-slate-600 transition"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="w-8 h-8 rounded-full bg-indigo-100 text-indigo-700 dark:bg-indigo-900/60 dark:text-indigo-300 flex items-center justify-center text-xs font-bold shrink-0">
+                              {initials}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
+                                {targetUser?.fullName || 'User'}
+                              </p>
+                              <p className="text-[11px] text-slate-400 truncate">
+                                {targetUser?.email}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300">
+                              Direct Access
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleRevokeShare(share.id, targetUser?.fullName || targetUser?.email)}
+                              disabled={isRevoking}
+                              className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-950/40 dark:text-rose-400 transition"
+                              title="Revoke access for this user"
+                              aria-label="Revoke Access"
+                            >
+                              {isRevoking ? (
+                                <Loader2 size={15} className="animate-spin text-rose-500" />
+                              ) : (
+                                <Trash2 size={15} />
+                              )}
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Modal Footer */}
+              <div className="flex items-center justify-end pt-2 border-t border-slate-200 dark:border-slate-700">
+                <button
+                  type="button"
+                  onClick={handleClose}
+                  className="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white text-xs font-semibold transition shadow-sm"
+                >
+                  Done
+                </button>
               </div>
             </div>
           )}
