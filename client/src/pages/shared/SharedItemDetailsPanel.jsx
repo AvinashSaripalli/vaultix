@@ -8,7 +8,6 @@ import {
   KeyRound,
   ShieldCheck,
   Tag,
-  Trash2,
   User,
   Clock,
   Lock,
@@ -253,38 +252,6 @@ export default function SharedItemDetailsPanel({
               </p>
             </div>
           </div>
-        </div>
-
-        {/* Action Buttons */}
-        <div className="flex items-center flex-wrap gap-2 shrink-0">
-          {passwordEntry.url && (
-            <a
-              href={
-                passwordEntry.url.startsWith('http')
-                  ? passwordEntry.url
-                  : `https://${passwordEntry.url}`
-              }
-              target="_blank"
-              rel="noreferrer"
-              className="h-9 sm:h-10 px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition shadow-2xs cursor-pointer hover:border-slate-300 dark:hover:border-slate-600"
-              title="Open website"
-            >
-              <ExternalLink size={15} className="text-indigo-600 dark:text-indigo-400" />
-              <span>Launch</span>
-            </a>
-          )}
-
-          {onLeaveShare && (
-            <button
-              type="button"
-              onClick={() => onLeaveShare(item)}
-              className="h-9 sm:h-10 px-3.5 rounded-xl border border-rose-200 bg-rose-50/50 hover:bg-rose-100 dark:border-rose-900/40 dark:bg-rose-950/20 dark:text-rose-400 dark:hover:bg-rose-950/40 text-rose-600 text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition shadow-2xs cursor-pointer"
-              title="Remove from your shared list"
-            >
-              <Trash2 size={15} />
-              <span>Leave Share</span>
-            </button>
-          )}
         </div>
       </div>
 
