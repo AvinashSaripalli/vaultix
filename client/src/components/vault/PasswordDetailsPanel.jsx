@@ -393,7 +393,7 @@ function PasswordDetailsPanel({ onShareVault, onAddLogin, onBackToList }) {
         setShareError(res.payload || 'Failed to share password');
         return;
       }
-      showToast.success('Password shared successfully');
+      showToast('Password shared successfully', 'success');
       setShareModalOpen(false);
       setSelectedPasswordForShare(null);
     } catch (err) {
