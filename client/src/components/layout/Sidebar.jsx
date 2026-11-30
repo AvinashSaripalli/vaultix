@@ -276,8 +276,8 @@ function Sidebar() {
       <div className="flex flex-col h-full">
         {/* Logo / Header */}
         <div className={`flex items-center ${isCollapsed ? 'justify-center mb-6 px-0' : 'gap-3 mb-6 px-2'}`}>
-          <div className="h-9 w-9 rounded-xl bg-blue-50 dark:bg-blue-900/40 border border-blue-100 dark:border-blue-800 flex items-center justify-center shrink-0 overflow-hidden">
-            <img src={logo} alt="Vaultix Logo" className="h-7 w-7 object-contain" />
+          <div className="h-9 w-9 rounded-xl bg-white border border-slate-200/90 shadow-xs flex items-center justify-center shrink-0 overflow-hidden p-1">
+            <img src={logo} alt="Vaultix Logo" className="h-6.5 w-6.5 object-contain" />
           </div>
           {!isCollapsed && (
             <div className="min-w-0 flex-1">
