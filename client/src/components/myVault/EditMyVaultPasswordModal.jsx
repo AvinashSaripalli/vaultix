@@ -388,6 +388,7 @@ function EditMyVaultPasswordModal({
             folders={folders}
             showFolderSelect={true}
             showTypeSelector={false}
+            isEdit={true}
             showConfirmPassword={false}
             passwordFieldName="encryptedPassword"
             noteFieldName="encryptedNote"

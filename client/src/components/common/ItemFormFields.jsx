@@ -29,6 +29,7 @@ function ItemFormFields({
   showFolderSelect = false,
   showTypeSelector = true,
   isTypeDisabled = false,
+  isEdit = false,
   showConfirmPassword = false,
   suggestedTags = DEFAULT_SUGGESTED_TAGS,
   inputClass = DEFAULT_INPUT_CLASS,
@@ -392,6 +393,7 @@ function ItemFormFields({
           login={formData.login || formData.fields?.username || formData.fields?.login || ''}
           folderName={folders.find((f) => f.id === formData.folderId)?.name || ''}
           suggestions={suggestedTags}
+          isEdit={isEdit}
         />
       </div>
 

@@ -445,6 +445,7 @@ function EditPasswordModal() {
               folders={folders}
               showFolderSelect={true}
               showTypeSelector={false}
+              isEdit={true}
               showConfirmPassword={formData.type === 'LOGIN'}
               passwordFieldName="encryptedPassword"
               noteFieldName="encryptedNote"

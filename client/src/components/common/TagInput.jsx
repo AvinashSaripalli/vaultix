@@ -20,15 +20,27 @@ function TagInput({
   login = '',
   folderName = '',
   suggestions: externalSuggestions,
+  isEdit = false,
+  autoFillEnabled = true,
 }) {
   const [input, setInput] = useState('');
   const [openDropdown, setOpenDropdown] = useState(false);
+  const [autoTagEnabled, setAutoTagEnabled] = useState(() => !isEdit && autoFillEnabled);
   const [activeTab, setActiveTab] = useState(() =>
     getDefaultDepartmentForType(itemType)
   );
   const containerRef = useRef(null);
   const inputRef = useRef(null);
   const handleTagsChange = setTags || onChange;
+
+  const tagsRef = useRef(tags);
+  tagsRef.current = tags;
+  const handleTagsChangeRef = useRef(handleTagsChange);
+  handleTagsChangeRef.current = handleTagsChange;
+
+  // Track which tags were added by auto-fill vs manually dismissed by the user
+  const autoAppliedRef = useRef(new Set());
+  const dismissedRef = useRef(new Set());
 
   // Retrieve existing passwords from the user's vaults for memory & domain matching
   const existingVaultItems = useSelector((state) => {
@@ -65,6 +77,50 @@ function TagInput({
     });
   }, [title, url, login, folderName, itemType, existingVaultItems]);
 
+  // Debounced auto-fill of high-confidence tags based on Title and URL
+  const autoFillKey = smartAnalysis.autoFillTags.join('|');
+  useEffect(() => {
+    if (!autoTagEnabled) return;
+
+    const timer = setTimeout(() => {
+      const currentTags = tagsRef.current || [];
+      const prevAutoSet = autoAppliedRef.current;
+
+      // Preserve user-added or pre-existing tags; only swap previously auto-applied tags
+      const preservedTags = currentTags.filter(
+        (t) => !prevAutoSet.has(t.toLowerCase())
+      );
+      const preservedLower = new Set(preservedTags.map((t) => t.toLowerCase()));
+
+      const candidateAutoTags = smartAnalysis.autoFillTags.filter(
+        (t) => !dismissedRef.current.has(t.toLowerCase())
+      );
+
+      const nextAutoSet = new Set();
+      const addedAutoTags = [];
+      for (const tag of candidateAutoTags) {
+        const lower = tag.toLowerCase();
+        if (!preservedLower.has(lower)) {
+          addedAutoTags.push(tag);
+          nextAutoSet.add(lower);
+        }
+      }
+
+      const nextTags = [...preservedTags, ...addedAutoTags];
+      const changed =
+        nextTags.length !== currentTags.length ||
+        nextTags.some((t, i) => t !== currentTags[i]);
+
+      autoAppliedRef.current = nextAutoSet;
+      if (changed) {
+        handleTagsChangeRef.current?.(nextTags);
+      }
+    }, 280);
+
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoFillKey, autoTagEnabled]);
+
   // Tags suggested by smart engine that aren't already selected
   const unappliedSmartTags = useMemo(() => {
     return smartAnalysis.allSuggestions.filter(
@@ -97,7 +153,10 @@ function TagInput({
   const addTag = (value) => {
     const clean = value.trim();
     if (!clean) return;
-    if (tags.some((t) => t.toLowerCase() === clean.toLowerCase())) {
+    const lower = clean.toLowerCase();
+    dismissedRef.current.delete(lower);
+    autoAppliedRef.current.delete(lower);
+    if (tags.some((t) => t.toLowerCase() === lower)) {
       setInput('');
       return;
     }
@@ -106,6 +165,9 @@ function TagInput({
   };
 
   const removeTag = (tag) => {
+    const lower = tag.toLowerCase();
+    dismissedRef.current.add(lower);
+    autoAppliedRef.current.delete(lower);
     handleTagsChange?.(tags.filter((t) => t !== tag));
   };
 
@@ -181,26 +243,34 @@ function TagInput({
           className="flex flex-wrap items-center gap-1.5 border border-slate-300 bg-white rounded-xl px-3 py-2 min-h-[46px] focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-100 dark:border-slate-600 dark:bg-slate-700/80 dark:focus-within:ring-indigo-900/30 transition cursor-text"
         >
           {/* Selected Tag Badges */}
-          {tags.map((tag) => (
-            <span
-              key={tag}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300 text-xs font-medium border border-indigo-200/80 dark:border-indigo-800"
-            >
-              <TagIcon size={11} className="text-indigo-500 dark:text-indigo-400" />
-              <span className="truncate max-w-[200px]">{tag}</span>
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  removeTag(tag);
-                }}
-                aria-label={`Remove tag ${tag}`}
-                className="hover:bg-indigo-200 dark:hover:bg-indigo-800 text-indigo-600 dark:text-indigo-300 rounded-full p-0.5 transition"
+          {tags.map((tag) => {
+            const isAuto = autoAppliedRef.current.has(tag.toLowerCase());
+            return (
+              <span
+                key={tag}
+                title={isAuto ? 'Auto-tagged from Title/URL — click × to remove' : undefined}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300 text-xs font-medium border border-indigo-200/80 dark:border-indigo-800"
               >
-                <X size={12} />
-              </button>
-            </span>
-          ))}
+                {isAuto ? (
+                  <Sparkles size={11} className="text-amber-500 dark:text-amber-400 shrink-0" />
+                ) : (
+                  <TagIcon size={11} className="text-indigo-500 dark:text-indigo-400 shrink-0" />
+                )}
+                <span className="truncate max-w-[200px]">{tag}</span>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    removeTag(tag);
+                  }}
+                  aria-label={`Remove tag ${tag}`}
+                  className="hover:bg-indigo-200 dark:hover:bg-indigo-800 text-indigo-600 dark:text-indigo-300 rounded-full p-0.5 transition"
+                >
+                  <X size={12} />
+                </button>
+              </span>
+            );
+          })}
 
           {/* Text Input */}
           <input
@@ -216,6 +286,33 @@ function TagInput({
             placeholder={tags.length === 0 ? 'Type to add or search tags...' : 'Add more...'}
             className="flex-1 min-w-[130px] border-none outline-none text-sm bg-transparent py-1 text-slate-800 dark:text-slate-100 placeholder:text-slate-400"
           />
+
+          {/* Auto-tag Toggle Button */}
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setAutoTagEnabled((prev) => {
+                if (prev) {
+                  autoAppliedRef.current = new Set();
+                }
+                return !prev;
+              });
+            }}
+            className={`text-[11px] font-semibold px-2 py-1 rounded-md transition flex items-center gap-1 select-none ${
+              autoTagEnabled
+                ? 'bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800'
+                : 'text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+            }`}
+            title={
+              autoTagEnabled
+                ? 'Auto-tagging from Title & URL is ON (click to pause)'
+                : 'Auto-tag based on Title & URL (click to enable)'
+            }
+          >
+            <Sparkles size={11} className={autoTagEnabled ? 'text-amber-500' : 'text-slate-400'} />
+            <span>Auto</span>
+          </button>
 
           {/* Suggestions Dropdown Trigger Button */}
           <button

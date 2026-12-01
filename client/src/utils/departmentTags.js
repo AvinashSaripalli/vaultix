@@ -172,14 +172,19 @@ export const getQuickSuggestedTagsForType = (itemType) => {
 // Domain-to-Tag Mapping Rules for Real-World Services & Portals
 export const DOMAIN_TAG_RULES = [
   // Indian Government, Tax & Compliance
-  { pattern: /gst\.gov\.in/i, tags: ['GST / Tax', 'Compliance', 'Finance'] },
-  { pattern: /incometax\.gov\.in/i, tags: ['Income Tax', 'GST / Tax', 'Compliance', 'Finance'] },
-  { pattern: /tin-nsdl\.com|tdscpc\.gov\.in/i, tags: ['TDS', 'Income Tax', 'GST / Tax', 'Finance'] },
+  { pattern: /(?:^|\.)(?:gst|einvoice\d*|ewaybillgst|ewaybill)\.(?:gov|nic)\.in/i, tags: ['GST', 'GST / Tax', 'Compliance'] },
+  { pattern: /ptax\.|tgct\.gov\.in/i, tags: ['Professional Tax', 'Payroll', 'Compliance'] },
+  { pattern: /incometax(?:india)?\.(?:gov\.in|nic\.in)/i, tags: ['Income Tax', 'GST / Tax', 'Compliance'] },
+  { pattern: /tin-nsdl\.com|tdscpc\.gov\.in/i, tags: ['TDS', 'Income Tax', 'GST / Tax'] },
   { pattern: /mca\.gov\.in/i, tags: ['MCA-V3 / ROC', 'Compliance', 'Secretarial'] },
   { pattern: /rbi\.org\.in/i, tags: ['FEMA / RBI', 'Compliance'] },
-  { pattern: /dgft\.gov\.in|icegate\.gov\.in/i, tags: ['Customs', 'FEMA / RBI', 'Compliance', 'Import Export'] },
-  { pattern: /epfindia\.gov\.in/i, tags: ['EPFO', 'Payroll', 'HR', 'Compliance'] },
-  { pattern: /esic\.gov\.in/i, tags: ['ESIC', 'Payroll', 'HR', 'Compliance'] },
+  { pattern: /dgft\.gov\.in|icegate\.gov\.in/i, tags: ['DGFT', 'Customs', 'Compliance'] },
+  { pattern: /epfindia\.gov\.in|shramsuvidha\.gov\.in/i, tags: ['EPFO', 'Payroll', 'HR'] },
+  { pattern: /esic\.(?:gov\.in|in)/i, tags: ['ESIC', 'Payroll', 'HR'] },
+  { pattern: /stpionline\.stpi\.in/i, tags: ['STPI', 'Compliance'] },
+  { pattern: /ccilindia-lei\.co\.in/i, tags: ['LEI', 'Compliance', 'Finance'] },
+  { pattern: /cra-nsdl\.com/i, tags: ['NPS', 'Payroll', 'Finance'] },
+  { pattern: /ngodarpan\.gov\.in/i, tags: ['Compliance', 'Secretarial'] },
 
   // Banking (Corporate & Retail)
   { pattern: /hdfcbank\.com/i, tags: ['Banking-Corporate', 'Finance'] },
@@ -188,14 +193,16 @@ export const DOMAIN_TAG_RULES = [
   { pattern: /axisbank\.com/i, tags: ['Banking-Corporate', 'Finance'] },
   { pattern: /kotak\.com/i, tags: ['Banking-Corporate', 'Finance'] },
   { pattern: /indusind\.com/i, tags: ['Banking-Corporate', 'Finance'] },
+  { pattern: /unionbankofindia|yesbank|bankofbaroda|pnbindia/i, tags: ['Banking-Corporate', 'Finance'] },
 
   // Payment Gateways & Accounting
   { pattern: /razorpay\.com/i, tags: ['Payment-Gateway', 'Finance', 'Production'] },
   { pattern: /stripe\.com/i, tags: ['Payment-Gateway', 'Finance', 'Production'] },
   { pattern: /cashfree\.com/i, tags: ['Payment-Gateway', 'Finance'] },
   { pattern: /payu\.in/i, tags: ['Payment-Gateway', 'Finance'] },
-  { pattern: /zoho\.com\/books|books\.zoho/i, tags: ['Finance', 'Invoicing'] },
-  { pattern: /quickbooks/i, tags: ['Finance', 'Invoicing'] },
+  { pattern: /zoho\.(?:com|in)\/books|books\.zoho/i, tags: ['Invoicing', 'Finance'] },
+  { pattern: /quickbooks/i, tags: ['Invoicing', 'Finance'] },
+  { pattern: /tallysolutions/i, tags: ['Invoicing', 'Finance'] },
 
   // Cloud & Infrastructure & Hosting
   { pattern: /aws\.amazon\.com|amazonaws\.com/i, tags: ['Cloud / AWS / GCP', 'DevOps', 'Production'] },
@@ -208,15 +215,15 @@ export const DOMAIN_TAG_RULES = [
   { pattern: /godaddy\.com/i, tags: ['Domain & DNS', 'DevOps'] },
   { pattern: /namecheap\.com/i, tags: ['Domain & DNS', 'DevOps'] },
   { pattern: /hostinger\.com/i, tags: ['DevOps', 'Production'] },
-  { pattern: /digitalocean\.com/i, tags: ['DevOps', 'Cloud / AWS / GCP'] },
+  { pattern: /digitalocean\.com/i, tags: ['Cloud / AWS / GCP', 'DevOps'] },
   { pattern: /vercel\.com|netlify\.com/i, tags: ['DevOps', 'Production'] },
-  { pattern: /heroku\.com/i, tags: ['DevOps', 'Cloud / AWS / GCP'] },
-  { pattern: /atlassian\.net|jira\.com/i, tags: ['DevOps', 'Internal'] },
+  { pattern: /heroku\.com/i, tags: ['Cloud / AWS / GCP', 'DevOps'] },
+  { pattern: /atlassian\.net|jira\.com/i, tags: ['DevOps', 'Shared'] },
 
   // HRMS & Payroll
   { pattern: /keka\.com/i, tags: ['HRMS', 'Payroll', 'HR'] },
   { pattern: /darwinbox\.com/i, tags: ['HRMS', 'Payroll', 'HR'] },
-  { pattern: /zoho\.com\/people|people\.zoho/i, tags: ['HRMS', 'HR'] },
+  { pattern: /zoho\.(?:com|in)\/people|people\.zoho/i, tags: ['HRMS', 'HR'] },
   { pattern: /greytip\.com|greythr\.com/i, tags: ['HRMS', 'Payroll', 'HR'] },
   { pattern: /linkedin\.com\/talent|linkedin\.com\/recruiter/i, tags: ['Recruitment / ATS', 'HR'] },
   { pattern: /naukri\.com/i, tags: ['Recruitment / ATS', 'HR'] },
@@ -224,16 +231,17 @@ export const DOMAIN_TAG_RULES = [
   // CRM & Marketing
   { pattern: /hubspot\.com/i, tags: ['CRM', 'Marketing'] },
   { pattern: /salesforce\.com|force\.com/i, tags: ['CRM', 'Marketing'] },
-  { pattern: /zoho\.com\/crm|crm\.zoho/i, tags: ['CRM', 'Marketing'] },
+  { pattern: /zoho\.(?:com|in)\/crm|crm\.zoho/i, tags: ['CRM', 'Marketing'] },
   { pattern: /ads\.google\.com/i, tags: ['Ad-Accounts', 'Marketing'] },
-  { pattern: /facebook\.com\/ads|meta\.com/i, tags: ['Ad-Accounts', 'Marketing'] },
+  { pattern: /facebook\.com\/ads|business\.facebook\.com/i, tags: ['Ad-Accounts', 'Marketing'] },
   { pattern: /mailchimp\.com|sendgrid\.com|brevo\.com/i, tags: ['Email-Campaigns', 'Marketing'] },
   { pattern: /semrush\.com|ahrefs\.com/i, tags: ['SEO / Analytics', 'Marketing'] },
 
-  // Support & Comms
+  // Support & Comms & Workspace Mail
   { pattern: /zendesk\.com/i, tags: ['Helpdesk', 'Support'] },
   { pattern: /freshdesk\.com/i, tags: ['Helpdesk', 'Support'] },
   { pattern: /intercom\.com/i, tags: ['Helpdesk', 'Support'] },
+  { pattern: /mail\.google\.com|outlook\.office(?:365)?\.com|login\.microsoftonline\.com/i, tags: ['Communication / VoIP', 'Office-Admin'] },
   { pattern: /slack\.com/i, tags: ['Communication / VoIP', 'Shared'] },
   { pattern: /zoom\.us/i, tags: ['Communication / VoIP'] },
 ];
@@ -291,42 +299,48 @@ export const detectStateFromInput = (title = '', url = '', login = '') => {
     }
   }
 
-  // 2. Check Title with boundary separators (e.g. Einvoice_AP, Einvoice-AP, Einvoice AP, [AP], (AP), AP_Einvoice)
+  // 2. Check Title with separator normalization (e.g. Einvoice_AP, Einvoice-AP, Einvoice AP, [AP], (AP))
+  const normalizedTitleTokens = cleanTitle.replace(/[_\-()[\]/\\.,:]+/g, ' ').trim();
+  const normalizedLoginTokens = cleanLogin.replace(/[_\-()[\]/\\.,:]+/g, ' ').trim();
+
   for (const [key, info] of Object.entries(INDIAN_STATES_MAP)) {
-    // Avoid short common words like 'as', 'or', 'in', 'to' unless explicitly delimited
     const isCommonWord = ['as', 'or', 'in', 'to', 'at', 'is', 'on'].includes(key);
+    const fullStateRe = new RegExp(`\\b${info.name.replace(/\s+/g, '\\s*')}\\b`, 'i');
+    const tokenRe = new RegExp(`\\b${key}\\b`, 'i');
 
-    const patterns = [
-      new RegExp(`[\\b_\\-\\(\\)\\[\\]\\/\\\\]${key}[\\b_\\-\\(\\)\\[\\]\\/\\\\]`, 'i'),
-      new RegExp(`[\\b_\\-\\(\\)\\[\\]\\/\\\\]${key}$`, 'i'),
-      new RegExp(`^${key}[\\b_\\-\\(\\)\\[\\]\\/\\\\]`, 'i'),
-      new RegExp(`\\b${info.name.replace(/\s+/g, '\\s*')}\\b`, 'i'),
-    ];
-
-    if (!isCommonWord) {
-      patterns.push(new RegExp(`\\b${key}\\b`, 'i'));
+    if (fullStateRe.test(normalizedTitleTokens)) {
+      return info;
     }
 
-    if (patterns.some((re) => re.test(cleanTitle))) {
+    if (!isCommonWord && tokenRe.test(normalizedTitleTokens)) {
+      return info;
+    }
+
+    // For common words (as, or, in, etc.), require explicit delimiter in raw title (e.g. _OR, -AS)
+    if (isCommonWord && new RegExp(`(?:^|[\\s_\\-()\\[\\]/])${key}(?:$|[\\s_\\-()\\[\\]/])`, 'i').test(cleanTitle)) {
       return info;
     }
   }
 
-  // 3. Check Substring inside Login when in tax/portal context (e.g., ibckap2013 -> contains "ap")
-  const isComplianceContext = /gst|invoice|eway|tax|vat|mca|pt/i.test(cleanTitle + cleanUrl);
-  if (isComplianceContext && cleanLogin.length >= 4) {
+  // 3. Check delimited state code in Login when in tax/portal context (avoids substring false positives like "apporchid" -> "ap")
+  const isComplianceContext = /gst|invoice|eway|tax|vat|mca|pt/i.test(`${cleanTitle} ${cleanUrl}`);
+  if (isComplianceContext && normalizedLoginTokens.includes(' ')) {
     for (const [key, info] of Object.entries(INDIAN_STATES_MAP)) {
       if (!['as', 'or', 'in', 'to', 'at', 'is', 'on'].includes(key)) {
-        if (cleanLogin.toLowerCase().includes(key)) {
+        if (new RegExp(`\\b${key}\\b`, 'i').test(normalizedLoginTokens)) {
           return info;
         }
       }
     }
   }
 
-  // 4. Check URL domain / subdomain for state names (e.g., tg.gov.in, ap.gov.in, karnataka.gov.in)
+  // 4. Check URL domain / subdomain for state names (e.g., tg.gov.in, tgct.gov.in, ap.gov.in, karnataka.gov.in)
   for (const [key, info] of Object.entries(INDIAN_STATES_MAP)) {
-    if (cleanUrl.includes(`${key}.gov.in`) || cleanUrl.includes(`${info.name.toLowerCase().replace(/\s+/g, '')}.gov.in`)) {
+    if (
+      cleanUrl.includes(`${key}.gov.in`) ||
+      cleanUrl.includes(`${key}ct.gov.in`) ||
+      cleanUrl.includes(`${info.name.toLowerCase().replace(/\s+/g, '')}.gov.in`)
+    ) {
       return info;
     }
   }
@@ -365,6 +379,7 @@ export const getTagsForUrl = (url, existingVaultItems = []) => {
   const host = extractHostname(url);
   if (!host || host.length < 3) return { domain: '', tags: [] };
 
+  const cleanUrlLower = (url || '').trim().toLowerCase();
   const detectedTags = new Set();
 
   // Tier 1: Check Vault Memory (prioritize what the organization already uses for this domain)
@@ -382,9 +397,9 @@ export const getTagsForUrl = (url, existingVaultItems = []) => {
     });
   }
 
-  // Tier 2: Check Domain Rules
+  // Tier 2: Check Domain Rules (match against host + path so path-based rules like zoho.com/books also match)
   for (const rule of DOMAIN_TAG_RULES) {
-    if (rule.pattern.test(host)) {
+    if (rule.pattern.test(host) || rule.pattern.test(cleanUrlLower)) {
       rule.tags.forEach((tag) => detectedTags.add(tag));
     }
   }
@@ -420,209 +435,347 @@ export const getSmartSuggestedTags = ({
   url = '',
   login = '',
   folderName = '',
-  itemType = '',
   existingVaultItems = [],
 } = {}) => {
   const host = extractHostname(url);
+  const cleanUrlLower = (url || '').trim().toLowerCase();
   const cleanTitle = (title || '').trim();
-  const titleLower = cleanTitle.toLowerCase();
+  // Normalize separators (_, -, ., /) so titles like "ADMIRON_GST_AP" match \b boundaries
+  const titleNormalized = cleanTitle.replace(/[_\-()[\]/\\.,:]+/g, ' ').toLowerCase();
   const cleanLogin = (login || '').trim();
   const stateInfo = detectStateFromInput(cleanTitle, url, cleanLogin);
 
+  const autoFillTags = new Set();
   const smartTags = new Set();
   const categoryTags = new Set();
   const vaultMemoryTags = new Set();
+  const sameFolderMemoryTags = new Set();
 
-  // --- GST / E-Invoice / E-Waybill Engine ---
-  const isGstDomain = /(?:^|\.)(?:gst|einvoice\d*|ewaybillgst)\.gov\.in/i.test(host);
-  const isGstTitle = /\b(gst|gstr|einvoice|e-invoice|eway|e-waybill)\b/i.test(titleLower);
+  const hasTitleOrUrl = Boolean(cleanTitle || host);
 
-  if (isGstDomain || isGstTitle) {
-    if (stateInfo) {
-      smartTags.add(`GST ${stateInfo.code}`);
-    } else {
-      // If user typed only "GST", provide instant 1-click state quick-picks + vault memory
-      const existingStateGstTags = new Set();
-      if (Array.isArray(existingVaultItems)) {
-        existingVaultItems.forEach((item) => {
-          (item.tags || []).forEach((t) => {
-            const name = typeof t === 'string' ? t : t?.tag?.name;
-            if (name && /^gst\s+[a-z]{2}$/i.test(name.trim())) {
-              existingStateGstTags.add(name.trim().toUpperCase());
-            }
-          });
-        });
+  if (hasTitleOrUrl) {
+    // --- GST / E-Invoice / E-Waybill Engine ---
+    const isGstDomain = /(?:^|\.)(?:gst|einvoice\d*|ewaybillgst|ewaybill)\.(?:gov|nic)\.in/i.test(host);
+    const isGstTitle = /\b(gst|gstr|einvoice|e invoice|eway|e waybill|ewaybill)\b/i.test(titleNormalized);
+
+    if (isGstDomain || isGstTitle) {
+      const isEinvoice = /\be ?invoice\b|einvoice/i.test(titleNormalized) || /einvoice/i.test(host);
+      const isEway = /\be ?way ?bill\b|eway/i.test(titleNormalized) || /ewaybill/i.test(host);
+
+      if (isEinvoice) {
+        if (stateInfo) {
+          smartTags.add(`E-Invoice ${stateInfo.code}`);
+          autoFillTags.add(`E-Invoice ${stateInfo.code}`);
+        }
+        smartTags.add('E-Invoice');
+        autoFillTags.add('E-Invoice');
+      }
+      if (isEway) {
+        if (stateInfo) {
+          smartTags.add(`E-Waybill ${stateInfo.code}`);
+          autoFillTags.add(`E-Waybill ${stateInfo.code}`);
+        }
+        smartTags.add('E-Waybill');
+        autoFillTags.add('E-Waybill');
       }
 
-      // Add existing vault state GST tags first
-      existingStateGstTags.forEach((t) => smartTags.add(t));
-
-      // Default top economic/corporate states
-      const defaultTopStates = ['GST AP', 'GST TS', 'GST KA', 'GST MH', 'GST TN', 'GST DL'];
-      defaultTopStates.forEach((st) => smartTags.add(st));
+      if (stateInfo) {
+        smartTags.add(`GST ${stateInfo.code}`);
+        autoFillTags.add(`GST ${stateInfo.code}`);
+      } else {
+        // Only suggest speculative states as optional 1-click pills (do not auto-fill random states)
+        const existingStateGstTags = new Set();
+        if (Array.isArray(existingVaultItems)) {
+          existingVaultItems.forEach((item) => {
+            (item.tags || []).forEach((t) => {
+              const name = typeof t === 'string' ? t : t?.tag?.name;
+              if (name && /^gst\s+[a-z]{2}$/i.test(name.trim())) {
+                existingStateGstTags.add(name.trim().toUpperCase());
+              }
+            });
+          });
+        }
+        existingStateGstTags.forEach((t) => smartTags.add(t));
+        ['GST AP', 'GST TS', 'GST KA', 'GST MH', 'GST TN', 'GST DL'].forEach((st) => smartTags.add(st));
+      }
 
       smartTags.add('GST');
+      autoFillTags.add('GST');
+      autoFillTags.add('GST / Tax');
+      categoryTags.add('GST / Tax');
+      categoryTags.add('Compliance');
+      categoryTags.add('Finance');
     }
 
-    const isEinvoice = /einvoice/i.test(titleLower) || /einvoice/i.test(host);
-    const isEway = /eway/i.test(titleLower) || /ewaybill/i.test(host);
+    // --- Income Tax & TDS Engine ---
+    const isItDomain = /(?:incometax(?:india)?|tin-nsdl|tdscpc)\.(?:gov\.in|nic\.in|com)/i.test(host);
+    const isItTitle = /\b(itr|income tax|efiling|e filing|tds|traces|tan|pan|form 16|form 26as)\b/i.test(titleNormalized);
 
-    if (isEinvoice) {
-      smartTags.add('E-Invoice');
-      if (stateInfo) smartTags.add(`E-Invoice ${stateInfo.code}`);
+    if (isItDomain || isItTitle) {
+      if (/\b(tds|traces)\b/i.test(titleNormalized) || /tdscpc/i.test(host)) {
+        smartTags.add('TDS');
+        autoFillTags.add('TDS');
+      }
+      smartTags.add('Income Tax');
+      autoFillTags.add('Income Tax');
+      autoFillTags.add('GST / Tax');
+      categoryTags.add('GST / Tax');
+      categoryTags.add('Tax Filing');
+      categoryTags.add('Compliance');
+      categoryTags.add('Finance');
     }
-    if (isEway) {
-      smartTags.add('E-Waybill');
-      if (stateInfo) smartTags.add(`E-Waybill ${stateInfo.code}`);
+
+    // --- MCA & ROC Engine ---
+    const isMcaDomain = /mca\.gov\.in/i.test(host);
+    const isMcaTitle = /\b(mca|roc|v3 portal|mca v3|din|director kyc|form mgt|dir 3|xbrl|complyrelax)\b/i.test(titleNormalized);
+
+    if (isMcaDomain || isMcaTitle) {
+      if (/\b(director|din|kyc)\b/i.test(titleNormalized)) {
+        smartTags.add('Director-KYC');
+        autoFillTags.add('Director-KYC');
+      }
+      if (stateInfo) {
+        smartTags.add(`ROC ${stateInfo.code}`);
+        autoFillTags.add(`ROC ${stateInfo.code}`);
+      }
+      smartTags.add('MCA-V3 / ROC');
+      autoFillTags.add('MCA-V3 / ROC');
+      autoFillTags.add('Compliance');
+      categoryTags.add('Compliance');
+      categoryTags.add('Secretarial');
     }
 
-    categoryTags.add('GST / Tax');
-    categoryTags.add('Compliance');
-    categoryTags.add('Finance');
-  }
-
-  // --- Income Tax & TDS Engine ---
-  const isItDomain = /(?:incometax|tin-nsdl|tdscpc)\.(?:gov\.in|com)/i.test(host);
-  const isItTitle = /\b(itr|income\s*tax|tds|traces|form\s*16|form\s*26as)\b/i.test(titleLower);
-
-  if (isItDomain || isItTitle) {
-    if (/\b(tds|traces)\b/i.test(titleLower) || /tdscpc/i.test(host)) {
-      smartTags.add('TDS');
+    // --- Professional Tax (PT) Engine ---
+    const isPtDomain = /ptax\.|tgct\.gov\.in/i.test(host);
+    const isPtTitle = /\b(pt|ptrc|ptec|professional tax)\b/i.test(titleNormalized);
+    if (isPtDomain || isPtTitle) {
+      if (stateInfo) {
+        smartTags.add(`PT ${stateInfo.code}`);
+        autoFillTags.add(`PT ${stateInfo.code}`);
+      } else {
+        ['PT AP', 'PT TS', 'PT KA', 'PT MH'].forEach((st) => smartTags.add(st));
+      }
+      smartTags.add('Professional Tax');
+      autoFillTags.add('Professional Tax');
+      autoFillTags.add('Payroll');
+      categoryTags.add('Payroll');
+      categoryTags.add('Compliance');
     }
-    smartTags.add('Income Tax');
-    categoryTags.add('GST / Tax');
-    categoryTags.add('Tax Filing');
-    categoryTags.add('Compliance');
-    categoryTags.add('Finance');
-  }
 
-  // --- MCA & ROC Engine ---
-  const isMcaDomain = /mca\.gov\.in/i.test(host);
-  const isMcaTitle = /\b(mca|roc|v3\s*portal|din|director\s*kyc|form\s*mgt|dir-3)\b/i.test(titleLower);
+    // --- EPFO & ESIC Engine ---
+    const isEpfoDomain = /(?:epfindia|shramsuvidha)\.gov\.in|esic\.(?:gov\.in|in)/i.test(host);
+    const isEpfoTitle = /\b(epfo|pf|uan|esic|esi|shram suvidha|provident fund)\b/i.test(titleNormalized);
 
-  if (isMcaDomain || isMcaTitle) {
-    if (stateInfo) {
-      smartTags.add(`ROC ${stateInfo.code}`);
+    if (isEpfoDomain || isEpfoTitle) {
+      if (/\b(esic|esi)\b/i.test(titleNormalized) || /esic/i.test(host)) {
+        smartTags.add('ESIC');
+        autoFillTags.add('ESIC');
+      } else {
+        smartTags.add('EPFO');
+        autoFillTags.add('EPFO');
+        if (stateInfo) {
+          smartTags.add(`PF ${stateInfo.code}`);
+          autoFillTags.add(`PF ${stateInfo.code}`);
+        }
+      }
+      autoFillTags.add('Payroll');
+      categoryTags.add('Payroll');
+      categoryTags.add('HR');
+      categoryTags.add('Compliance');
     }
-    if (/\b(director|din|kyc)\b/i.test(titleLower)) {
-      smartTags.add('Director-KYC');
+
+    // --- Customs, DGFT, FEMA, STPI, LEI, NPS Engine ---
+    const isCustomsDomain = /(?:icegate|dgft|ngodarpan)\.gov\.in|rbi\.org\.in|stpionline\.stpi\.in|ccilindia-lei\.co\.in|cra-nsdl\.com/i.test(host);
+    const isCustomsTitle = /\b(icegate|dgft|customs|iec|fema|rbi|foreign trade|stpi|lei|nps|darpan|trademark)\b/i.test(titleNormalized);
+
+    if (isCustomsDomain || isCustomsTitle) {
+      if (/\b(icegate|customs)\b/i.test(titleNormalized) || /icegate/i.test(host)) {
+        smartTags.add('Customs');
+        autoFillTags.add('Customs');
+      }
+      if (/\b(dgft|iec)\b/i.test(titleNormalized) || /dgft/i.test(host)) {
+        smartTags.add('DGFT');
+        autoFillTags.add('DGFT');
+      }
+      if (/\b(fema|rbi)\b/i.test(titleNormalized) || /rbi/i.test(host)) {
+        smartTags.add('FEMA / RBI');
+        autoFillTags.add('FEMA / RBI');
+      }
+      if (/\bstpi\b/i.test(titleNormalized) || /stpi/i.test(host)) {
+        smartTags.add('STPI');
+        autoFillTags.add('STPI');
+      }
+      if (/\blei\b/i.test(titleNormalized) || /ccilindia-lei/i.test(host)) {
+        smartTags.add('LEI');
+        autoFillTags.add('LEI');
+      }
+      if (/\bnps\b/i.test(titleNormalized) || /cra-nsdl/i.test(host)) {
+        smartTags.add('NPS');
+        autoFillTags.add('NPS');
+      }
+      autoFillTags.add('Compliance');
+      categoryTags.add('Compliance');
+      categoryTags.add('Import Export');
     }
-    smartTags.add('MCA-V3 / ROC');
-    categoryTags.add('Compliance');
-    categoryTags.add('Secretarial');
-  }
 
-  // --- Professional Tax (PT) Engine ---
-  const isPtTitle = /\b(pt|ptrc|ptec|professional\s*tax)\b/i.test(titleLower);
-  if (isPtTitle) {
-    if (stateInfo) {
-      smartTags.add(`PT ${stateInfo.code}`);
-    } else {
-      ['PT AP', 'PT TS', 'PT KA', 'PT MH'].forEach((st) => smartTags.add(st));
+    // --- Banking Engine ---
+    const isBankDomain = /hdfcbank|icicibank|onlinesbi|sbi\.co\.in|axisbank|kotak|indusind|yesbank|bankofbaroda|pnbindia|unionbank/i.test(host);
+    const isBankTitle = /\b(bank|netbanking|enet|corporate banking|current account|hdfc|icici|sbi|axis bank|kotak)\b/i.test(titleNormalized);
+
+    if (isBankDomain || isBankTitle) {
+      smartTags.add('Banking-Corporate');
+      autoFillTags.add('Banking-Corporate');
+      autoFillTags.add('Finance');
+      categoryTags.add('Finance');
+      categoryTags.add('Vendor-Payments');
     }
-    smartTags.add('Professional Tax');
-    categoryTags.add('Payroll');
-    categoryTags.add('Compliance');
-  }
 
-  // --- EPFO & ESIC Engine ---
-  const isEpfoDomain = /(?:epfindia|esic)\.gov\.in/i.test(host);
-  const isEpfoTitle = /\b(epfo|pf\b|uan|esic|shram\s*suvidha|provident\s*fund)\b/i.test(titleLower);
-
-  if (isEpfoDomain || isEpfoTitle) {
-    if (/esic/i.test(titleLower) || /esic/i.test(host)) {
-      smartTags.add('ESIC');
-    } else {
-      smartTags.add('EPFO');
-      if (stateInfo) smartTags.add(`PF ${stateInfo.code}`);
+    // --- Accounting & ERP Engine ---
+    const isAccountingDomain = /zoho\.(?:com|in)\/books|books\.zoho|quickbooks|tallysolutions/i.test(cleanUrlLower);
+    const isAccountingTitle = /\b(tally|zoho books|quickbooks|accounting|billing|invoicing)\b/i.test(titleNormalized);
+    if (isAccountingDomain || isAccountingTitle) {
+      smartTags.add('Invoicing');
+      autoFillTags.add('Invoicing');
+      autoFillTags.add('Finance');
+      categoryTags.add('Finance');
     }
-    categoryTags.add('Payroll');
-    categoryTags.add('HR');
-    categoryTags.add('Compliance');
+
+    // --- HRMS & Payroll SaaS Engine ---
+    const isHrmsDomain = /keka\.com|darwinbox\.com|greytip\.com|greythr\.com|zoho\.(?:com|in)\/people|people\.zoho|naukri\.com/i.test(cleanUrlLower);
+    const isHrmsTitle = /\b(keka|greythr|greytip|darwinbox|hrms|payroll|recruitment)\b/i.test(titleNormalized);
+    if (isHrmsDomain || isHrmsTitle) {
+      smartTags.add('HRMS');
+      autoFillTags.add('HRMS');
+      autoFillTags.add('HR');
+      categoryTags.add('HR');
+      categoryTags.add('Payroll');
+    }
+
+    // --- Workspace Mail & Comms Engine ---
+    const isCommsDomain = /mail\.google\.com|outlook\.office(?:365)?\.com|login\.microsoftonline\.com|slack\.com|zoom\.us/i.test(cleanUrlLower);
+    const isCommsTitle = /\b(gmail|outlook|webmail|zoho mail|zoom|slack|microsoft teams)\b/i.test(titleNormalized);
+    if (isCommsDomain || isCommsTitle) {
+      smartTags.add('Communication / VoIP');
+      autoFillTags.add('Communication / VoIP');
+      categoryTags.add('Office-Admin');
+    }
+
+    // --- Cloud & DevOps Engine ---
+    const isCloudDomain = /aws\.amazon|amazonaws|azure|cloud\.google|digitalocean|hostinger|cloudflare|github|gitlab|vercel|netlify|godaddy|namecheap/i.test(host);
+    const isCloudTitle = /\b(aws|azure|gcp|devops|production|staging|database|kubernetes|docker|cloud|github|gitlab|cloudflare|dns|domain)\b/i.test(titleNormalized);
+
+    if (isCloudDomain || isCloudTitle) {
+      if (/\b(prod|production)\b/i.test(titleNormalized) || /\b(prod|production)\./i.test(host)) {
+        smartTags.add('Production');
+        autoFillTags.add('Production');
+      } else if (/\b(staging|qa|test|uat|sandbox|dev)\b/i.test(titleNormalized) || /^(staging|qa|test|stage|dev|sandbox)\./i.test(host)) {
+        smartTags.add('Staging / QA');
+        autoFillTags.add('Staging / QA');
+      }
+
+      if (/github|gitlab|bitbucket/i.test(host) || /\b(github|gitlab|ci cd)\b/i.test(titleNormalized)) {
+        smartTags.add('CI/CD-Pipeline');
+        autoFillTags.add('CI/CD-Pipeline');
+      } else if (/cloudflare|godaddy|namecheap/i.test(host) || /\b(dns|domain)\b/i.test(titleNormalized)) {
+        smartTags.add('Domain & DNS');
+        autoFillTags.add('Domain & DNS');
+      } else {
+        smartTags.add('Cloud / AWS / GCP');
+        autoFillTags.add('Cloud / AWS / GCP');
+      }
+      autoFillTags.add('DevOps');
+      categoryTags.add('DevOps');
+    }
   }
 
-  // --- Customs, DGFT, FEMA Engine ---
-  const isCustomsDomain = /(?:icegate|dgft)\.gov\.in|rbi\.org\.in/i.test(host);
-  const isCustomsTitle = /\b(icegate|dgft|customs|iec|fema|rbi|foreign\s*trade)\b/i.test(titleLower);
-
-  if (isCustomsDomain || isCustomsTitle) {
-    if (/icegate|customs/i.test(titleLower) || /icegate/i.test(host)) smartTags.add('Customs');
-    if (/dgft|iec/i.test(titleLower) || /dgft/i.test(host)) smartTags.add('DGFT');
-    if (/fema|rbi/i.test(titleLower) || /rbi/i.test(host)) smartTags.add('FEMA / RBI');
-    categoryTags.add('Compliance');
-    categoryTags.add('Import Export');
-  }
-
-  // --- Banking Engine ---
-  const isBankDomain = /hdfcbank|icicibank|onlinesbi|axisbank|kotak|indusind|yesbank|bankofbaroda|pnbindia/i.test(host);
-  const isBankTitle = /\b(bank|netbanking|corporate\s*banking|current\s*account)\b/i.test(titleLower);
-
-  if (isBankDomain || isBankTitle) {
-    smartTags.add('Banking-Corporate');
-    categoryTags.add('Finance');
-    categoryTags.add('Vendor-Payments');
-  }
-
-  // --- Cloud & DevOps Engine ---
-  const isCloudDomain = /aws\.amazon|amazonaws|azure|cloud\.google|digitalocean|hostinger|cloudflare|github|gitlab|vercel/i.test(host);
-  const isCloudTitle = /\b(aws|azure|gcp|devops|production|staging|database|kubernetes|docker|cloud)\b/i.test(titleLower);
-
-  if (isCloudDomain || isCloudTitle) {
-    smartTags.add('Cloud / AWS / GCP');
-    if (/prod/i.test(titleLower) || /prod/i.test(host)) smartTags.add('Production');
-    if (/staging|qa|test/i.test(titleLower) || /staging|qa|test/i.test(host)) smartTags.add('Staging / QA');
-    categoryTags.add('DevOps');
-  }
-
-  // --- Vault Memory: match existing items by domain, folder, or title keywords ---
-  if (Array.isArray(existingVaultItems) && existingVaultItems.length > 0) {
+  // --- Vault Memory: match existing items by domain or state ---
+  if (hasTitleOrUrl && Array.isArray(existingVaultItems) && existingVaultItems.length > 0) {
     const cleanFolderName = (folderName || '').trim().toLowerCase();
 
     existingVaultItems.forEach((item) => {
       const itemUrl = item.url || item.fields?.url || item.fields?.baseUrl;
       const itemTitle = (item.name || item.title || '').toLowerCase();
       const itemHost = itemUrl ? extractHostname(itemUrl) : '';
+      const itemFolderName = (item.folder?.name || item.folderName || '').trim().toLowerCase();
 
-      // Match domain
       const isDomainMatch = host && itemHost && (itemHost === host || host.endsWith(`.${itemHost}`) || itemHost.endsWith(`.${host}`));
-      // Match state if detected
       const isStateMatch = stateInfo && itemTitle.includes(stateInfo.code.toLowerCase());
+      const isSameFolder = Boolean(cleanFolderName && itemFolderName && cleanFolderName === itemFolderName);
 
       if (isDomainMatch || isStateMatch) {
         (item.tags || []).forEach((t) => {
           const name = typeof t === 'string' ? t : t?.tag?.name;
           if (name && name.trim()) {
-            vaultMemoryTags.add(name.trim());
+            const cleanTag = name.trim();
+            vaultMemoryTags.add(cleanTag);
+            if (isDomainMatch && isSameFolder) {
+              sameFolderMemoryTags.add(cleanTag);
+            }
           }
         });
       }
     });
   }
 
-  // Fallback to URL-based tags and item type defaults if no specific smart tags were generated
-  if (smartTags.size === 0) {
-    const urlTags = getTagsForUrl(url, existingVaultItems);
-    urlTags.tags.forEach((t) => smartTags.add(t));
+  // Fallback to URL-based domain rules / subdomain heuristics if no specific engine fired
+  if (hasTitleOrUrl && smartTags.size === 0) {
+    for (const rule of DOMAIN_TAG_RULES) {
+      if (rule.pattern.test(host) || rule.pattern.test(cleanUrlLower)) {
+        rule.tags.forEach((tag) => {
+          smartTags.add(tag);
+          if (autoFillTags.size < 2) autoFillTags.add(tag);
+        });
+      }
+    }
 
-    if (stateInfo) {
-      smartTags.add(stateInfo.code);
+    if (/^(staging|qa|test|stage)\./i.test(host)) {
+      smartTags.add('Staging / QA');
+      autoFillTags.add('Staging / QA');
+    } else if (/^(dev|sandbox|local)\./i.test(host)) {
+      smartTags.add('Development');
+      autoFillTags.add('Development');
+    } else if (/^(prod|production)\./i.test(host)) {
+      smartTags.add('Production');
+      autoFillTags.add('Production');
+    } else if (/^(admin|portal|client)\./i.test(host)) {
+      smartTags.add('Client-Portal');
+      autoFillTags.add('Client-Portal');
+    }
+
+    if (autoFillTags.size === 0 && sameFolderMemoryTags.size > 0) {
+      Array.from(sameFolderMemoryTags)
+        .slice(0, 2)
+        .forEach((t) => autoFillTags.add(t));
     }
   }
 
-  // Build combined priority list
-  const combinedPriority = [
-    ...Array.from(smartTags),
-    ...Array.from(categoryTags),
-    ...Array.from(vaultMemoryTags),
-  ];
+  // Cap autoFillTags at 3 high-confidence tags so items never get over-tagged
+  const finalAutoFillTags = Array.from(autoFillTags).slice(0, 3);
+  const autoFillLowerSet = new Set(finalAutoFillTags.map((t) => t.toLowerCase()));
+
+  // Build combined priority list (allSuggestions) and optional (non-auto-filled) list
+  const allSuggestions = Array.from(
+    new Set([
+      ...finalAutoFillTags,
+      ...Array.from(smartTags),
+      ...Array.from(categoryTags),
+      ...Array.from(vaultMemoryTags),
+    ])
+  );
+
+  const optionalTags = allSuggestions.filter(
+    (t) => !autoFillLowerSet.has(t.toLowerCase())
+  );
 
   return {
     domain: host,
     state: stateInfo ? stateInfo.code : null,
     stateName: stateInfo ? stateInfo.name : null,
+    autoFillTags: finalAutoFillTags,
+    optionalTags,
     smartTags: Array.from(smartTags),
     categoryTags: Array.from(categoryTags),
     vaultMemoryTags: Array.from(vaultMemoryTags),
-    allSuggestions: Array.from(new Set(combinedPriority)),
+    allSuggestions,
   };
 };

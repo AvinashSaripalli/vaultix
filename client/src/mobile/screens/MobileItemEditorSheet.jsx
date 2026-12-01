@@ -982,6 +982,7 @@ export default function MobileItemEditorSheet({
               url={url}
               login={login}
               folderName={effectiveFolders.find((f) => f.id === folderId)?.name || ''}
+              isEdit={mode === 'edit'}
             />
           </div>
 
