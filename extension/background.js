@@ -6,113 +6,22 @@ import {
   encryptValueWithAesKey,
   wrapItemKey,
 } from './lib/crypto.js';
-import { apiGet, apiPost, apiPut, apiRefresh } from './lib/api.js';
+import { apiPut } from './lib/api.js';
+import {
+  lockMs,
+  getBaseUrl,
+  getAuthContext,
+  tryRefreshSession,
+  secureGet as bgGet,
+  securePost as bgPost,
+  syncVaultCache,
+} from './lib/vaultSync.js';
 
-const DEFAULT_URL = 'https://vaultix.knadvisors.pro';
-const DEFAULT_LOCK_MS = 8 * 60 * 60 * 1000; // 8 hours (workday default)
 const DEFAULT_BROWSER_FOLDER = 'Saved from Browser';
 const PENDING_TTL_MS = 3 * 60 * 1000;
-
-async function getVaultTimeoutConfig() {
-  try {
-    const local = await chrome.storage.local.get(['vaultTimeout', 'user']);
-    const sync = await chrome.storage.sync.get('vaultTimeout').catch(() => ({}));
-    const setting = local.vaultTimeout || sync.vaultTimeout;
-
-    if (setting) {
-      if (setting === 'restart' || setting === 'never') {
-        return { mode: setting, ms: Infinity };
-      }
-      const mins = Number(setting);
-      if (!isNaN(mins) && mins > 0) {
-        return { mode: 'duration', ms: mins * 60 * 1000, minutes: mins };
-      }
-    }
-
-    return { mode: 'duration', ms: DEFAULT_LOCK_MS, minutes: 480 };
-  } catch {
-    return { mode: 'duration', ms: DEFAULT_LOCK_MS, minutes: 480 };
-  }
-}
-
-async function lockMs() {
-  try {
-    const config = await getVaultTimeoutConfig();
-    return config.ms;
-  } catch {
-    return DEFAULT_LOCK_MS;
-  }
-}
-
-async function getBaseUrl() {
-  const sync = await chrome.storage.sync.get('baseUrl');
-  let rawBaseUrl = sync.baseUrl;
-  if (!rawBaseUrl || rawBaseUrl === 'http://localhost:4000') {
-    rawBaseUrl = DEFAULT_URL;
-  }
-  return rawBaseUrl.replace(/\/+$/, '');
-}
-
-async function getAuthContext() {
-  const baseUrl = await getBaseUrl();
-  const local = await chrome.storage.local.get(['token', 'refreshToken', 'user']);
-  return {
-    baseUrl,
-    token: local.token || '',
-    refreshToken: local.refreshToken || '',
-    user: local.user || null,
-  };
-}
-
-async function tryRefreshSession(baseUrl, explicitRefreshToken) {
-  const local = await chrome.storage.local.get('refreshToken');
-  const tokenToUse = local.refreshToken || explicitRefreshToken;
-  if (!tokenToUse) return null;
-  try {
-    const ref = await apiRefresh(baseUrl, tokenToUse);
-    if (ref.token && ref.refreshToken) {
-      const updates = { token: ref.token, refreshToken: ref.refreshToken };
-      if (ref.user) updates.user = ref.user;
-      await chrome.storage.local.set(updates);
-      return updates;
-    }
-  } catch {
-    /* ignore */
-  }
-  return null;
-}
-
-async function bgGet(path) {
-  const ctx = await getAuthContext();
-  if (!ctx.token) throw new Error('NOT_SIGNED_IN');
-  try {
-    return await apiGet(ctx.baseUrl, path, ctx.token);
-  } catch (err) {
-    if (err.message === 'SESSION_EXPIRED') {
-      const refreshed = await tryRefreshSession(ctx.baseUrl, ctx.refreshToken);
-      if (refreshed?.token) {
-        return await apiGet(ctx.baseUrl, path, refreshed.token);
-      }
-    }
-    throw err;
-  }
-}
-
-async function bgPost(path, body) {
-  const ctx = await getAuthContext();
-  if (!ctx.token) throw new Error('NOT_SIGNED_IN');
-  try {
-    return await apiPost(ctx.baseUrl, path, ctx.token, body);
-  } catch (err) {
-    if (err.message === 'SESSION_EXPIRED') {
-      const refreshed = await tryRefreshSession(ctx.baseUrl, ctx.refreshToken);
-      if (refreshed?.token) {
-        return await apiPost(ctx.baseUrl, path, refreshed.token, body);
-      }
-    }
-    throw err;
-  }
-}
+const AUTOFILL_SYNC_MAX_AGE_MS = 30 * 1000;
+const AUTOFILL_SYNC_TIMEOUT_MS = 2500;
+const SYNC_ALARM_NAME = 'vaultix_sync_alarm';
 
 async function bgPut(path, body) {
   const ctx = await getAuthContext();
@@ -299,6 +208,23 @@ function broadcastToTabs(type, detail) {
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (!msg || !msg.type) return;
 
+  if (msg.type === 'VAULTIX_SYNC_NOW') {
+    (async () => {
+      try {
+        const res = await syncVaultCache({
+          force: Boolean(msg.force),
+          verifyMaster: Boolean(msg.verifyMaster),
+          slideActivity: msg.slideActivity !== false,
+          reason: msg.reason || 'popup',
+        });
+        sendResponse(res);
+      } catch (err) {
+        sendResponse({ ok: false, reason: 'ERROR', error: err?.message || 'Sync failed' });
+      }
+    })();
+    return true;
+  }
+
   if (msg.type === 'VAULTIX_VAULT_MUTATED') {
     (async () => {
       try {
@@ -322,11 +248,13 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
               cache.creds = cache.creds.filter((c) => c.id !== detail.id);
             }
           }
-          // Mark revision dirty so next popup or access refetches fresh data
+          // Mark revision dirty and immediately trigger background sync
           cache.revision = 0;
+          cache.syncHash = null;
           cache.ts = Date.now();
           await chrome.storage.session.set({ cache });
         }
+        syncVaultCache({ force: true, slideActivity: false, reason: 'web-mutation' }).catch(() => {});
         sendResponse({ ok: true });
       } catch {
         sendResponse({ ok: false });
@@ -340,11 +268,40 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     (async () => {
       try {
         const sess = await chrome.storage.session.get(['cache', 'master']);
-        const cache = sess.cache;
+        let cache = sess.cache;
         const maxAge = await lockMs();
         const unlocked = !!sess.master && (!cache || maxAge === Infinity || Date.now() - cache.ts < maxAge);
 
-        if (!unlocked || !cache) {
+        if (!unlocked) {
+          sendResponse({ ok: true, creds: [], unlocked: false });
+          return;
+        }
+
+        // Refresh stale/dirty cache automatically before serving autofill
+        const isDirty = !cache || cache.revision === 0;
+        const syncCheckStale =
+          !cache?.lastSyncCheckAt || Date.now() - cache.lastSyncCheckAt > AUTOFILL_SYNC_MAX_AGE_MS;
+
+        if (isDirty || syncCheckStale) {
+          try {
+            const syncPromise = syncVaultCache({
+              force: isDirty,
+              slideActivity: true,
+              reason: isDirty ? 'autofill-dirty' : 'autofill-check',
+            });
+            const syncRes = await Promise.race([
+              syncPromise,
+              new Promise((resolve) => setTimeout(() => resolve(null), AUTOFILL_SYNC_TIMEOUT_MS)),
+            ]);
+            if (syncRes?.ok && syncRes.cache) {
+              cache = syncRes.cache;
+            }
+          } catch {
+            // Fall back to existing cache on transient network errors
+          }
+        }
+
+        if (!cache) {
           sendResponse({ ok: true, creds: [], unlocked: false });
           return;
         }
@@ -967,6 +924,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             password: plainPassword,
             totpSecret: null,
             shared: true,
+            canViewSecrets: true,
           };
 
           const idx = currentCreds.findIndex((c) => c.id === savedEntry.id);
@@ -980,6 +938,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           await chrome.storage.session.set({
             cache: {
               ts: Date.now(),
+              syncedOnce: true,
+              revision: 0,
               creds: currentCreds,
               folders: updatedFolders.personalFolders,
               companyVaults: updatedFolders.companyVaults,
@@ -987,6 +947,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           });
           await chrome.storage.session.remove('pendingLogin');
           broadcastToTabs('VAULTIX_VAULT_MUTATED', { id: savedEntry.id, action: mode === 'UPDATE' ? 'UPDATE' : 'CREATE' });
+          syncVaultCache({ force: true, slideActivity: false, reason: 'extension-save-company' }).catch(() => {});
 
           sendResponse({
             ok: true,
@@ -1117,6 +1078,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           password: plainPassword,
           totpSecret: null,
           shared: false,
+          canViewSecrets: true,
         };
 
         const idx = currentCreds.findIndex((c) => c.id === savedEntry.id);
@@ -1129,6 +1091,8 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         await chrome.storage.session.set({
           cache: {
             ts: Date.now(),
+            syncedOnce: true,
+            revision: 0,
             creds: currentCreds,
             folders: folders.map((f) => ({ id: f.id, name: f.name })),
             companyVaults: sess.cache?.companyVaults || [],
@@ -1136,6 +1100,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         });
         await chrome.storage.session.remove('pendingLogin');
         broadcastToTabs('VAULTIX_VAULT_MUTATED', { id: savedEntry.id, action: mode === 'UPDATE' ? 'UPDATE' : 'CREATE' });
+        syncVaultCache({ force: true, slideActivity: false, reason: 'extension-save-personal' }).catch(() => {});
 
         sendResponse({
           ok: true,
@@ -1230,25 +1195,35 @@ function hostMatches(tabHost, entryUrl) {
   );
 }
 
-// Periodic background sync: check if server vault items were modified
+// Periodic background sync: poll sync-status every 1 minute and immediately fetch/decrypt changes
+function ensureSyncAlarm() {
+  try {
+    chrome.alarms.get(SYNC_ALARM_NAME, (existing) => {
+      if (!existing || existing.periodInMinutes !== 1) {
+        chrome.alarms.create(SYNC_ALARM_NAME, { periodInMinutes: 1 });
+      }
+    });
+  } catch {}
+}
+
 try {
-  chrome.alarms.create('vaultix_sync_alarm', { periodInMinutes: 2 });
+  ensureSyncAlarm();
+  chrome.runtime.onInstalled?.addListener(() => ensureSyncAlarm());
+  chrome.runtime.onStartup?.addListener(() => ensureSyncAlarm());
+
   chrome.alarms.onAlarm.addListener(async (alarm) => {
-    if (alarm.name === 'vaultix_sync_alarm') {
-      try {
-        const sess = await chrome.storage.session.get(['cache', 'master']);
-        if (!sess.cache || !sess.master) return;
-        const status = await bgGet('/auth/sync-status');
-        if (
-          status &&
-          status.revision !== undefined &&
-          sess.cache.revision !== undefined &&
-          status.revision > sess.cache.revision
-        ) {
-          sess.cache.revision = 0; // Mark dirty
-          await chrome.storage.session.set({ cache: sess.cache });
-        }
-      } catch {}
-    }
+    if (alarm.name !== SYNC_ALARM_NAME) return;
+    try {
+      const sess = await chrome.storage.session.get(['cache', 'master']);
+      if (!sess.master) return;
+
+      const maxAge = await lockMs();
+      if (sess.cache?.ts && maxAge !== Infinity && Date.now() - sess.cache.ts >= maxAge) {
+        await chrome.storage.session.remove(['master', 'cache', 'privKey']);
+        return;
+      }
+
+      await syncVaultCache({ force: false, slideActivity: false, reason: 'alarm' });
+    } catch {}
   });
 } catch {}

@@ -1,18 +1,13 @@
+import { generateTOTP } from '../lib/crypto.js';
+import { apiLogin } from '../lib/api.js';
 import {
-  decryptText,
-  decryptFields,
-  isEncryptedFormat,
-  generateTOTP,
-  decryptPrivateKey,
-  unwrapItemKey,
-  decryptValueWithAesKey,
-  decryptFieldsWithAesKey,
-  deriveAuthKey,
-} from '../lib/crypto.js';
-import { apiLogin, apiGet, apiPost, apiRefresh } from '../lib/api.js';
-
-const DEFAULT_URL = 'https://vaultix.knadvisors.pro';
-const DEFAULT_LOCK_MS = 8 * 60 * 60 * 1000; // 8 hours (workday default)
+  DEFAULT_LOCK_MS,
+  getVaultTimeoutConfig,
+  getBaseUrl,
+  verifyMasterPasswordWithServer,
+  syncVaultCache,
+  isCacheStructValid,
+} from '../lib/vaultSync.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -28,33 +23,28 @@ let timeoutMode = 'duration';
 let lockAt = 0;
 let lockTimerId = null;
 let showAllSites = false;
-
-async function getVaultTimeoutConfig() {
-  try {
-    const local = await chrome.storage.local.get(['vaultTimeout', 'user']);
-    const sync = await chrome.storage.sync.get('vaultTimeout').catch(() => ({}));
-    const setting = local.vaultTimeout || sync.vaultTimeout;
-
-    if (setting) {
-      if (setting === 'restart' || setting === 'never') {
-        return { mode: setting, ms: Infinity };
-      }
-      const mins = Number(setting);
-      if (!isNaN(mins) && mins > 0) {
-        return { mode: 'duration', ms: mins * 60 * 1000, minutes: mins };
-      }
-    }
-
-    return { mode: 'duration', ms: DEFAULT_LOCK_MS, minutes: 480 };
-  } catch {
-    return { mode: 'duration', ms: DEFAULT_LOCK_MS, minutes: 480 };
-  }
-}
+let lastAutoSyncFocusAt = 0;
 
 async function updateLockTimeout() {
   const config = await getVaultTimeoutConfig();
   lockMs = config.ms;
   timeoutMode = config.mode;
+}
+
+function requestBackgroundSync(opts) {
+  return new Promise((resolve) => {
+    try {
+      chrome.runtime.sendMessage({ type: 'VAULTIX_SYNC_NOW', ...opts }, (resp) => {
+        if (chrome.runtime.lastError || !resp) {
+          resolve(null);
+          return;
+        }
+        resolve(resp);
+      });
+    } catch {
+      resolve(null);
+    }
+  });
 }
 
 init();
@@ -69,13 +59,7 @@ async function init() {
     /* Firefox may not need this */
   }
 
-  const sync = await chrome.storage.sync.get('baseUrl');
-  let rawBaseUrl = sync.baseUrl;
-  if (!rawBaseUrl || rawBaseUrl === 'http://localhost:4000') {
-    rawBaseUrl = DEFAULT_URL;
-    chrome.storage.sync.set({ baseUrl: DEFAULT_URL }).catch(() => {});
-  }
-  baseUrl = rawBaseUrl.replace(/\/+$/, '');
+  baseUrl = await getBaseUrl();
 
   // Session data (cached master, decrypted cache, RSA private key) is scoped to
   // the server it was created against. If the server URL changed, drop it all —
@@ -127,20 +111,47 @@ async function init() {
   const cacheValid =
     sess.master && sess.cache && (lockMs === Infinity || Date.now() - sess.cache.ts < lockMs);
 
+  // Live-update popup whenever background auto-sync updates session cache or locks vault
+  chrome.storage.onChanged.addListener((changes, areaName) => {
+    if (areaName !== 'session') return;
+    if (changes.master && !changes.master.newValue) {
+      clearInterval(lockTimerId);
+      lockAt = 0;
+      creds = [];
+      $('unlockMaster').value = '';
+      $('unlockUser').textContent = user ? user.email : '';
+      show('viewUnlock');
+      return;
+    }
+    if (changes.cache?.newValue && Array.isArray(changes.cache.newValue.creds)) {
+      creds = changes.cache.newValue.creds;
+      lockAt = lockMs === Infinity ? Infinity : (changes.cache.newValue.ts || Date.now()) + lockMs;
+      if ($('viewList').style.display !== 'none') {
+        renderList();
+      }
+    }
+  });
+
+  // Auto-check for server updates if the popup window regains focus while open
+  window.addEventListener('focus', () => {
+    if ($('viewList').style.display !== 'none' && Date.now() - lastAutoSyncFocusAt > 10000) {
+      lastAutoSyncFocusAt = Date.now();
+      loadCreds(false, { silent: true });
+    }
+  });
+
   if (token && user && cacheValid) {
     // Slide activity window timestamp when popup is actively used
     sess.cache.ts = Date.now();
     chrome.storage.session.set({ cache: sess.cache }).catch(() => {});
 
-    creds = sess.cache.creds;
+    creds = sess.cache.creds || [];
     lockAt = lockMs === Infinity ? Infinity : sess.cache.ts + lockMs;
     showList();
     startLockTimer();
-    const needsFolderUpgrade = creds.length > 0 && !creds.some((c) => 'folderName' in c);
-    if (creds.length === 0 || needsFolderUpgrade) {
-      // Re-fetch in the background to ensure folder names are populated
-      loadCreds(true);
-    }
+    const needsFolderUpgrade = !isCacheStructValid(sess.cache);
+    // Always run a silent sync-status check on popup open so changes from web/mobile appear automatically
+    loadCreds(needsFolderUpgrade, { silent: true });
   } else if (token && user) {
     await chrome.storage.session.remove(['master', 'cache', 'privKey']);
     show('viewUnlock');
@@ -159,75 +170,6 @@ function show(view) {
   $('footerBar').style.display = isUnlocked ? 'flex' : 'none';
   if ($('btnLogout')) {
     $('btnLogout').style.display = (isUnlocked || isLocked) ? 'inline-flex' : 'none';
-  }
-}
-
-// Rotates the access token once via the long-lived refresh token. Keeps the
-// user signed in past the short-lived access token; both tokens are only ever
-// used from trusted contexts (never content scripts).
-async function tryRefresh() {
-  const local = await chrome.storage.local.get(['token', 'refreshToken', 'user']);
-  const tokenToUse = local.refreshToken || refreshToken;
-  if (!tokenToUse) return false;
-  try {
-    const ref = await apiRefresh(baseUrl, tokenToUse);
-    if (ref.token && ref.refreshToken) {
-      token = ref.token;
-      refreshToken = ref.refreshToken;
-      if (ref.user) user = ref.user;
-      await updateLockTimeout();
-      await chrome.storage.local.set({ token, refreshToken, user });
-      return true;
-    }
-  } catch {
-    /* refresh failed */
-  }
-  return false;
-}
-
-async function secureGet(path, { retried = false } = {}) {
-  try {
-    return await apiGet(baseUrl, path, token);
-  } catch (err) {
-    if (err.message === 'SESSION_EXPIRED' && !retried && (await tryRefresh())) {
-      return await apiGet(baseUrl, path, token);
-    }
-    throw err;
-  }
-}
-
-async function securePost(path, body, { retried = false } = {}) {
-  try {
-    return await apiPost(baseUrl, path, token, body);
-  } catch (err) {
-    if (err.message === 'SESSION_EXPIRED' && !retried && (await tryRefresh())) {
-      return await apiPost(baseUrl, path, token, body);
-    }
-    throw err;
-  }
-}
-
-async function verifyMasterPasswordWithServer(master) {
-  const salt = user?.encryptionSalt || null;
-  const authKey = await deriveAuthKey(master, salt);
-  try {
-    return await securePost('/auth/verify-master-password', {
-      authKey,
-      legacyMasterPassword: master,
-    });
-  } catch (err) {
-    if (salt) {
-      try {
-        const defaultAuthKey = await deriveAuthKey(master, null);
-        return await securePost('/auth/verify-master-password', {
-          authKey: defaultAuthKey,
-          legacyMasterPassword: master,
-        });
-      } catch {
-        // fall through to rethrow original error below
-      }
-    }
-    throw err;
   }
 }
 
@@ -253,7 +195,7 @@ async function onLogin() {
     // Validate the master password against the server first, so a stale or
     // mistyped value fails loudly instead of silently producing an empty vault.
     try {
-      await verifyMasterPasswordWithServer(master);
+      await verifyMasterPasswordWithServer(master, user);
     } catch (verifyErr) {
       await chrome.storage.local.remove(['token', 'refreshToken', 'user']);
       token = '';
@@ -286,7 +228,7 @@ async function onUnlock() {
   try {
     // Server-verify before storing, so a wrong master is never cached.
     try {
-      await verifyMasterPasswordWithServer(master);
+      await verifyMasterPasswordWithServer(master, user);
     } catch (verifyErr) {
       $('unlockError').textContent =
         verifyErr.message === 'Invalid master password'
@@ -346,521 +288,35 @@ async function logout() {
   show('viewLogin');
 }
 
-// Legacy envelopes carry no KDF markers, so the salt/iterations used to create
-// them must be derived empirically. Try each candidate combo on a marker-less
-// envelope; the first that decrypts reveals the parameters.
-async function deriveLegacyKey(masterPassword, saltString, iterations, usage) {
-  const keyMaterial = await crypto.subtle.importKey(
-    'raw',
-    new TextEncoder().encode(masterPassword),
-    { name: 'PBKDF2' },
-    false,
-    ['deriveKey']
-  );
-  return crypto.subtle.deriveKey(
-    {
-      name: 'PBKDF2',
-      salt: new TextEncoder().encode(saltString || 'vault-salt'),
-      iterations,
-      hash: 'SHA-256',
-    },
-    keyMaterial,
-    { name: 'AES-GCM', length: 256 },
-    false,
-    [usage]
-  );
-}
-
-async function tryDecryptCombos(encryptedText, master, combos) {
-  let parsed = null;
-  try {
-    parsed = JSON.parse(encryptedText);
-  } catch {
-    return null;
-  }
-  if (!parsed || !Array.isArray(parsed.iv) || !Array.isArray(parsed.content)) {
-    return null;
-  }
-  const iv = new Uint8Array(parsed.iv);
-  const cipher = new Uint8Array(parsed.content);
-  const decoder = new TextDecoder();
-  for (const combo of combos) {
-    try {
-      const key = await deriveLegacyKey(master, combo.salt, combo.iterations, 'decrypt');
-      const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, cipher);
-      return { text: decoder.decode(plain), combo };
-    } catch {
-      // wrong salt/iterations — try the next candidate
-    }
-  }
-  return null;
-}
-
-async function loadCreds(force) {
-  if (!force) {
-    const cached = await chrome.storage.session.get('cache');
-    if (
-      cached.cache &&
-      cached.cache.creds.length > 0 &&
-      cached.cache.creds.some((c) => 'folderName' in c) &&
-      cached.cache.creds.every((c) => 'canViewSecrets' in c) &&
-      (lockMs === Infinity || Date.now() - cached.cache.ts < lockMs)
-    ) {
-      let isStale = false;
-      try {
-        const syncStatus = await secureGet('/auth/sync-status');
-        if (
-          syncStatus &&
-          syncStatus.revision !== undefined &&
-          (cached.cache.revision === 0 ||
-            (cached.cache.revision !== undefined && syncStatus.revision > cached.cache.revision))
-        ) {
-          isStale = true;
-        }
-      } catch {
-        // Fall back gracefully to cache if offline
-      }
-
-      if (!isStale) {
-        // Slide activity timestamp on active access
-        cached.cache.ts = Date.now();
-        chrome.storage.session.set({ cache: cached.cache }).catch(() => {});
-        creds = cached.cache.creds;
-        lockAt = lockMs === Infinity ? Infinity : cached.cache.ts + lockMs;
-        showList();
-        startLockTimer();
-        return;
-      }
-    }
-    // An empty or stale cache triggers a fresh decrypt from server
-  }
-
-  const sess = await chrome.storage.session.get(['master', 'privKey']);
-  const master = sess.master;
-  if (!master) {
-    show('viewUnlock');
-    return;
-  }
-
-  showList();
+async function loadCreds(force = false, { silent = false } = {}) {
   const statusEl = $('listStatus');
-  statusEl.style.display = 'block';
-  statusEl.style.color = '';
-  statusEl.textContent = 'Decrypting vault…';
+  if (!silent && statusEl) {
+    showList();
+    statusEl.style.display = 'block';
+    statusEl.style.color = '';
+    statusEl.textContent = 'Decrypting vault…';
+  }
 
-  const warnings = [];
+  let res = await requestBackgroundSync({
+    force: Boolean(force),
+    verifyMaster: !silent,
+    slideActivity: true,
+    reason: silent ? 'popup-auto' : 'popup-manual',
+  });
 
-  try {
-    // Salt candidates for legacy (marker-less) envelopes. The web app may
-    // still hold an older user.encryptionSalt in its persisted Redux state,
-    // so the extension tries every plausible (salt, iterations) combo.
-    let salt = user?.encryptionSalt || '';
-    const storedSalt = user?.encryptionSalt || '';
-    const priorSalt = (await chrome.storage.local.get('priorSalt')).priorSalt || '';
-
-    // The stored login blob can be stale (encryption salt may be missing or
-    // changed). Fetch the fresh profile so legacy envelopes decrypt correctly.
-    try {
-      const me = await secureGet('/auth/me');
-      if (me?.encryptionSalt) {
-        salt = me.encryptionSalt;
-        user = me;
-        await chrome.storage.local.set({ user: me });
-      }
-    } catch (err) {
-      if (err.message === 'SESSION_EXPIRED') throw err;
-      warnings.push(`Profile: ${err.message}`);
-    }
-
-    // The master password may be stale (e.g. changed in the web app since this
-    // session was cached). Validate it before trusting the cached value so a
-    // wrong master is surfaced immediately instead of silently failing decrypt.
-    let masterVerified = false;
-    try {
-      await verifyMasterPasswordWithServer(master);
-      masterVerified = true;
-    } catch (err) {
-      if (err.message === 'Invalid master password') {
-        await chrome.storage.session.remove(['master', 'cache', 'privKey']);
-        show('viewUnlock');
-        $('unlockError').textContent =
-          'Invalid master password. Enter your current master password.';
-        return;
-      }
-      if (err.message !== 'SESSION_EXPIRED') {
-        warnings.push(`Master check: ${err.message}`);
-      }
-    }
-
-    // Company and shared vault items encrypt each password with its own AES key
-    // that is RSA-wrapped for this user. Unwrap once and cache the private key in
-    // the trusted session so reopening the popup doesn't re-run the slow KDF.
-    let privKey = sess.privKey || null;
-    let kpSalt = '';
-    if (!privKey) {
-      try {
-        const kp = await secureGet('/keypair');
-        if (kp?.encryptedPrivateKey) {
-          kpSalt = kp.salt || '';
-          privKey = await decryptPrivateKey(
-            kp.encryptedPrivateKey,
-            master,
-            kp.salt || salt
-          );
-          await chrome.storage.session.set({ privKey });
-        }
-      } catch {
-        privKey = null; // personal-vault-only mode
-      }
-    }
-
-    // Candidate (salt, iterations) combos for legacy envelopes, tried in order.
-    const legacyCombos = [];
-    const pushCombo = (s, it) => {
-      if (!s) return;
-      if (!legacyCombos.some((c) => c.salt === s && c.iterations === it)) {
-        legacyCombos.push({ salt: s, iterations: it });
-      }
-    };
-    pushCombo(salt, 100000);
-    pushCombo(storedSalt, 100000);
-    pushCombo(kpSalt, 100000);
-    pushCombo(priorSalt, 100000);
-    pushCombo('vault-salt', 100000);
-    pushCombo(salt, 600000);
-    pushCombo(storedSalt, 600000);
-    pushCombo(kpSalt, 600000);
-    pushCombo('vault-salt', 600000);
-
-    let workingCombo = null;
-    const recordWorkingCombo = (combo) => {
-      workingCombo = combo;
-      chrome.storage.local.set({ priorSalt: combo.salt });
-    };
-
-    let entries = [];
-    const sourceCounts = [];
-    const folderNameById = new Map();
-    const personalFolders = [];
-
-    try {
-      const mine = await secureGet('/my-vault');
-      if (Array.isArray(mine?.folders)) {
-        for (const f of mine.folders) {
-          if (f?.id && f?.name) {
-            folderNameById.set(f.id, f.name);
-            personalFolders.push({ id: f.id, name: f.name });
-          }
-        }
-      }
-      const list = (mine?.passwords || []).map((p) => {
-        if (p.folder?.id && p.folder?.name) {
-          folderNameById.set(p.folder.id, p.folder.name);
-        }
-        return {
-          ...p,
-          vaultName: mine?.name || 'Personal',
-        };
-      });
-      entries = entries.concat(list);
-      sourceCounts.push(`personal: ${list.length}`);
-    } catch (err) {
-      if (err.message === 'SESSION_EXPIRED') throw err;
-      warnings.push(`Personal vault: ${err.message}`);
-    }
-
-    try {
-      const shared = await secureGet('/password-shares/shared-with-me');
-      const sharedList = Array.isArray(shared)
-        ? shared
-        : shared?.sharedPasswords || [];
-      sourceCounts.push(`shared: ${sharedList.length}`);
-      for (const s of sharedList) {
-        if (!s?.password) continue;
-        if (s.password.folder?.id && s.password.folder?.name) {
-          folderNameById.set(s.password.folder.id, s.password.folder.name);
-        }
-        entries.push({
-          ...s.password,
-          vaultName: s.password.vault?.name || '',
-          shared: true,
-          canViewSecrets: s.canViewSecrets !== false && s.password?.canViewSecrets !== false,
-          shareKey: s.encryptedItemKey || null,
-          rePassword: s.reEncryptedPassword || null,
-          reFields: s.reEncryptedFields || null,
-        });
-      }
-    } catch (err) {
-      if (err.message === 'SESSION_EXPIRED') throw err;
-      warnings.push(`Shared: ${err.message}`);
-    }
-
-    try {
-      const vaults = await secureGet('/vaults');
-      const company = (vaults || []).filter((v) => v.type !== 'PERSONAL');
-      sourceCounts.push(`company vaults: ${company.length}`);
-      for (const vault of company) {
-        if (Array.isArray(vault?.folders)) {
-          for (const f of vault.folders) {
-            if (f?.id && f?.name) folderNameById.set(f.id, f.name);
-          }
-        }
-        try {
-          const vaultPasswords = await secureGet(`/passwords/vault/${vault.id}`);
-          const withVault = (vaultPasswords || []).map((p) => {
-            if (p.folder?.id && p.folder?.name) {
-              folderNameById.set(p.folder.id, p.folder.name);
-            }
-            return {
-              ...p,
-              vaultId: vault.id,
-              vaultName: vault.name || '',
-            };
-          });
-          entries = entries.concat(withVault);
-        } catch (err) {
-          if (err.message === 'SESSION_EXPIRED') throw err;
-          warnings.push(`${vault.name}: ${err.message}`);
-        }
-      }
-    } catch (err) {
-      if (err.message === 'SESSION_EXPIRED') throw err;
-      warnings.push(`Company vaults: ${err.message}`);
-    }
-
-    const resolveFolderName = (entry) => {
-      if (entry.folder && typeof entry.folder === 'object' && entry.folder.name) {
-        return String(entry.folder.name).trim();
-      }
-      if (typeof entry.folder === 'string' && entry.folder.trim()) {
-        return entry.folder.trim();
-      }
-      if (entry.folderName && typeof entry.folderName === 'string') {
-        return entry.folderName.trim();
-      }
-      if (entry.folderId && folderNameById.has(entry.folderId)) {
-        return folderNameById.get(entry.folderId).trim();
-      }
-      return '';
-    };
-
-    const byId = new Map();
-    for (const e of entries) {
-      if (!byId.has(e.id)) byId.set(e.id, e);
-    }
-
-    const decrypted = [];
-    let skipped = 0;
-    const failures = [];
-
-    const envelopeSummary = (value) => {
-      if (!value || typeof value !== 'string') return value === '' ? 'empty' : String(value).slice(0, 30);
-      try {
-        const p = JSON.parse(value);
-        return {
-          v: p.v,
-          kdf: p.kdf || 'none',
-          it: p.iterations,
-          saltLen: Array.isArray(p.salt) ? p.salt.length : p.salt,
-          ivLen: Array.isArray(p.iv) ? p.iv.length : null,
-          contentLen: Array.isArray(p.content) ? p.content.length : null,
-        };
-      } catch {
-        return String(value).slice(0, 30);
-      }
-    };
-
-    let unSyncedCount = 0;
-    for (const entry of byId.values()) {
-      let password = '';
-      let totpSecret = null;
-      let decryptedFields = {};
-
-      const isCompanyItem = entry.vaultName && entry.vaultName !== 'Personal' && entry.vaultName !== 'My Vault';
-      if (isCompanyItem && !entry.myWrappedKey && !entry.shareKey) {
-        unSyncedCount++;
-      }
-
-      try {
-        // Key-wrapped item (company vault / shared with me).
-        if (privKey && (entry.myWrappedKey || entry.shareKey)) {
-          const aesKeyJwk = await unwrapItemKey(
-            entry.shareKey || entry.myWrappedKey,
-            privKey
-          );
-          const encryptedPw = entry.shareKey
-            ? entry.rePassword || entry.encryptedPassword
-            : entry.encryptedPassword;
-          if (encryptedPw) {
-            password = await decryptValueWithAesKey(encryptedPw, aesKeyJwk);
-          }
-          const fieldsSource = entry.shareKey
-            ? entry.reFields || entry.encryptedFields
-            : entry.encryptedFields;
-          if (fieldsSource) {
-            decryptedFields = (await decryptFieldsWithAesKey(fieldsSource, aesKeyJwk)) || {};
-            totpSecret = decryptedFields?.totpSecret || decryptedFields?.totp || decryptedFields?.TOTP || null;
-          }
-        }
-        // Master-password-encrypted item (personal vault).
-        else if (isEncryptedFormat(entry.encryptedPassword) || isEncryptedFormat(entry.encryptedFields)) {
-          if (entry.encryptedPassword && isEncryptedFormat(entry.encryptedPassword)) {
-            let envelope = null;
-            try {
-              envelope = JSON.parse(entry.encryptedPassword);
-            } catch {
-              envelope = null;
-            }
-
-            if (envelope && envelope.kdf === 'PBKDF2' && envelope.v === 2) {
-              // v2 envelope embeds its own salt — decrypt directly.
-              password = await decryptText(entry.encryptedPassword, master, salt);
-            } else {
-              // Legacy marker-less envelope: probe candidate KDF combos.
-              const attempt = await tryDecryptCombos(
-                entry.encryptedPassword,
-                master,
-                legacyCombos
-              );
-              if (attempt) {
-                password = attempt.text;
-                if (!workingCombo) recordWorkingCombo(attempt.combo);
-              }
-            }
-          }
-
-          if (entry.encryptedFields) {
-            decryptedFields = (await decryptFields(
-              entry.encryptedFields,
-              master,
-              workingCombo ? workingCombo.salt : salt
-            )) || {};
-            totpSecret = decryptedFields?.totpSecret || decryptedFields?.totp || null;
-          }
-        } else if (entry.login || entry.name) {
-          // Unencrypted or metadata-only item
-          password = entry.encryptedPassword || '';
-        } else {
-          failures.push({
-            name: entry.name,
-            reason: 'not an encrypted envelope',
-            envelope: envelopeSummary(entry.encryptedPassword),
-          });
-          skipped++;
-          continue;
-        }
-
-        if (!password && decryptedFields?.password) {
-          password = decryptedFields.password;
-        }
-
-        if (!password && !entry.login && Object.keys(decryptedFields).length === 0) {
-          skipped++;
-          continue;
-        }
-      } catch (err) {
-        failures.push({
-          name: entry.name,
-          reason: `${err?.name || 'Error'}: ${err?.message || err}`,
-          envelope: envelopeSummary(entry.encryptedPassword),
-        });
-        skipped++;
-        continue;
-      }
-
-      decrypted.push({
-        id: entry.id,
-        type: entry.type || 'LOGIN',
-        name: entry.name || entry.login || 'Item',
-        login: entry.login || decryptedFields?.customerId || decryptedFields?.accountHolder || '',
-        url: entry.url || decryptedFields?.url || '',
-        folderId: entry.folderId || entry.folder?.id || '',
-        folderName: resolveFolderName(entry),
-        vaultId: entry.vaultId || entry.vault?.id || '',
-        vaultName: entry.vaultName || entry.vault?.name || '',
-        password,
-        totpSecret,
-        fields: decryptedFields,
-        isSensitive: !!entry.isSensitive,
-        shared: !!entry.shared,
-        canViewSecrets: entry.canViewSecrets !== false,
-      });
-    }
-
-    creds = decrypted;
-    const now = Date.now();
-    lockAt = lockMs === Infinity ? Infinity : now + lockMs;
-
-    let syncRevision = now;
-    try {
-      const syncStatus = await secureGet('/auth/sync-status');
-      if (syncStatus && syncStatus.revision !== undefined) {
-        syncRevision = syncStatus.revision;
-      }
-    } catch {}
-
-    await chrome.storage.session.set({
-      cache: { ts: now, creds, folders: personalFolders, unSyncedCount, revision: syncRevision },
+  // Fallback directly if background service worker could not be reached
+  if (!res) {
+    res = await syncVaultCache({
+      force: Boolean(force),
+      verifyMaster: !silent,
+      slideActivity: true,
+      reason: silent ? 'popup-auto-fallback' : 'popup-manual-fallback',
     });
-    startLockTimer();
+  }
 
-    console.debug(
-      '[Vaultix]',
-      sourceCounts.join(', '),
-      '| items:', byId.size,
-      '| decrypted:', decrypted.length,
-      '| skipped:', skipped,
-      '| masterVerified:', masterVerified,
-      '| salt:', (salt || '').slice(0, 12),
-      '| privKey:', privKey ? 'loaded' : 'none',
-      '| workingCombo:', workingCombo ? `${workingCombo.salt.slice(0, 12)}@${workingCombo.iterations}` : null
-    );
-
-    if (failures.length > 0) {
-      console.debug(
-        '[Vaultix] decrypt failures:',
-        JSON.stringify(failures.slice(0, 5), null, 2)
-      );
-      const diag = $('diag');
-      const diagText = $('diagText');
-      if (diag && diagText) {
-        diagText.textContent = JSON.stringify(
-          {
-            items: byId.size,
-            decrypted: decrypted.length,
-            masterVerified,
-            salt: (salt || '').slice(0, 12),
-            privKey: privKey ? 'loaded' : 'none',
-            workingCombo: workingCombo
-              ? `${workingCombo.salt.slice(0, 12)}@${workingCombo.iterations}`
-              : null,
-            failures: failures.slice(0, 5),
-          },
-          null,
-          2
-        );
-        diag.style.display = 'block';
-      }
-    }
-
-    if (decrypted.length === 0 && byId.size > 0) {
-      const masterNote = masterVerified
-        ? 'Master verified — see decrypt diagnostics below.'
-        : 'Master could not be verified — Lock, then unlock with your current master password.';
-      warnings.push(`${byId.size} loaded, 0 decrypted. ${masterNote}`);
-    } else if (failures.length > 0 && decrypted.length > 0) {
-      warnings.push(`${failures.length} item(s) failed to decrypt — see decrypt diagnostics below.`);
-    }
-
-    if (warnings.length) {
-      statusEl.style.display = 'block';
-      statusEl.style.color = '#fbbf24';
-      statusEl.textContent = warnings.join(' · ');
-    } else {
-      statusEl.style.display = 'none';
-    }
-  } catch (err) {
-    if (err.message === 'SESSION_EXPIRED') {
+  if (!res || !res.ok) {
+    const reason = res?.reason || 'ERROR';
+    if (reason === 'SESSION_EXPIRED' || reason === 'NOT_SIGNED_IN') {
       await chrome.storage.local.remove(['token', 'refreshToken', 'user']);
       token = '';
       refreshToken = '';
@@ -868,9 +324,90 @@ async function loadCreds(force) {
       show('viewLogin');
       return;
     }
-    statusEl.style.display = 'block';
-    statusEl.textContent = `Error: ${err.message} — try Refresh`;
+    if (reason === 'LOCKED' || reason === 'INVALID_MASTER') {
+      await chrome.storage.session.remove(['master', 'cache', 'privKey']);
+      show('viewUnlock');
+      if (reason === 'INVALID_MASTER' && $('unlockError')) {
+        $('unlockError').textContent =
+          'Invalid master password. Enter your current master password.';
+      }
+      return;
+    }
+    if ((!silent || creds.length === 0) && statusEl) {
+      statusEl.style.display = 'block';
+      statusEl.textContent = `Error: ${res?.error || 'Sync failed'} — try Refresh`;
+    }
     return;
+  }
+
+  const local = await chrome.storage.local.get(['token', 'refreshToken', 'user']);
+  if (local.token) token = local.token;
+  if (local.refreshToken) refreshToken = local.refreshToken;
+  if (local.user) user = local.user;
+
+  if (res.cache) {
+    creds = res.cache.creds || [];
+    lockAt = lockMs === Infinity ? Infinity : (res.cache.ts || Date.now()) + lockMs;
+    startLockTimer();
+  }
+
+  const warnings = Array.isArray(res.warnings) ? [...res.warnings] : [];
+  const failures = Array.isArray(res.failures) ? res.failures : [];
+  const stats = res.stats || {};
+
+  if (res.updated && stats.sourceCounts) {
+    console.debug(
+      '[Vaultix]',
+      stats.sourceCounts.join(', '),
+      '| items:', stats.totalItems,
+      '| decrypted:', stats.decryptedCount,
+      '| skipped:', stats.skipped,
+      '| masterVerified:', stats.masterVerified,
+      '| salt:', stats.saltPrefix,
+      '| privKey:', stats.privKeyLoaded ? 'loaded' : 'none',
+      '| workingCombo:', stats.workingCombo
+    );
+  }
+
+  if (failures.length > 0) {
+    console.debug('[Vaultix] decrypt failures:', JSON.stringify(failures.slice(0, 5), null, 2));
+    const diag = $('diag');
+    const diagText = $('diagText');
+    if (diag && diagText) {
+      diagText.textContent = JSON.stringify(
+        {
+          items: stats.totalItems,
+          decrypted: stats.decryptedCount,
+          masterVerified: stats.masterVerified,
+          salt: stats.saltPrefix,
+          privKey: stats.privKeyLoaded ? 'loaded' : 'none',
+          workingCombo: stats.workingCombo,
+          failures: failures.slice(0, 5),
+        },
+        null,
+        2
+      );
+      diag.style.display = 'block';
+    }
+  }
+
+  if (stats.decryptedCount === 0 && stats.totalItems > 0) {
+    const masterNote = stats.masterVerified
+      ? 'Master verified — see decrypt diagnostics below.'
+      : 'Master could not be verified — Lock, then unlock with your current master password.';
+    warnings.push(`${stats.totalItems} loaded, 0 decrypted. ${masterNote}`);
+  } else if (failures.length > 0 && stats.decryptedCount > 0) {
+    warnings.push(`${failures.length} item(s) failed to decrypt — see decrypt diagnostics below.`);
+  }
+
+  if (statusEl) {
+    if (warnings.length) {
+      statusEl.style.display = 'block';
+      statusEl.style.color = '#fbbf24';
+      statusEl.textContent = warnings.join(' · ');
+    } else if (!silent || res.updated) {
+      statusEl.style.display = 'none';
+    }
   }
 
   showList();

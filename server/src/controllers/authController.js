@@ -1788,39 +1788,130 @@ const verifyEmail = async (req, res) => {
 const getSyncStatus = async (req, res) => {
   try {
     const userId = req.user.id;
-    const [latest, latestShare, policy] = await Promise.all([
-      prisma.passwordEntry.findFirst({
-        where: {
-          OR: [
+    const isAdmin = ['ADMIN', 'SUPER_ADMIN'].includes(req.user.role);
+
+    const entryWhere = {
+      deletedAt: null,
+      OR: isAdmin
+        ? [
+            { createdById: userId },
+            { vault: { type: { not: 'PERSONAL' } } },
+          ]
+        : [
             { createdById: userId },
             { vault: { permissions: { some: { userId } } } },
             { folder: { permissions: { some: { userId } } } },
+            {
+              vault: {
+                departmentPermissions: {
+                  some: { department: { members: { some: { userId } } } },
+                },
+              },
+            },
+            {
+              folder: {
+                departmentPermissions: {
+                  some: { department: { members: { some: { userId } } } },
+                },
+              },
+            },
           ],
-        },
-        orderBy: { updatedAt: 'desc' },
-        select: { updatedAt: true },
+    };
+
+    const [
+      entryAgg,
+      shareAgg,
+      vaultPermAgg,
+      folderPermAgg,
+      deptMemberAgg,
+      deptPermAgg,
+      policy,
+      unread,
+    ] = await Promise.all([
+      prisma.passwordEntry.aggregate({
+        where: entryWhere,
+        _count: { _all: true },
+        _max: { updatedAt: true },
       }),
-      prisma.passwordShare.findFirst({
+      prisma.passwordShare.aggregate({
         where: { sharedWithId: userId },
-        orderBy: { createdAt: 'desc' },
-        select: { createdAt: true },
+        _count: { _all: true },
+        _max: { createdAt: true },
+      }),
+      prisma.vaultPermission.aggregate({
+        where: { userId },
+        _count: { _all: true },
+        _max: { createdAt: true },
+      }),
+      prisma.folderPermission.aggregate({
+        where: { userId },
+        _count: { _all: true },
+        _max: { createdAt: true },
+      }),
+      prisma.departmentMember.aggregate({
+        where: { userId },
+        _count: { _all: true },
+        _max: { createdAt: true },
+      }),
+      prisma.departmentPermission.aggregate({
+        where: { department: { members: { some: { userId } } } },
+        _count: { _all: true },
+        _max: { createdAt: true },
       }),
       getEffectiveOrganizationPolicy(),
+      prisma.notification.count({
+        where: {
+          userId,
+          isRead: false,
+        },
+      }),
     ]);
 
-    const unread = await prisma.notification.count({
-      where: {
-        userId,
-        isRead: false,
-      },
-    });
+    const toTs = (d) => (d ? new Date(d).getTime() : 0);
+    const entryTs = toTs(entryAgg._max?.updatedAt);
+    const shareTs = toTs(shareAgg._max?.createdAt);
+    const vaultPermTs = toTs(vaultPermAgg._max?.createdAt);
+    const folderPermTs = toTs(folderPermAgg._max?.createdAt);
+    const deptMemberTs = toTs(deptMemberAgg._max?.createdAt);
+    const deptPermTs = toTs(deptPermAgg._max?.createdAt);
+    const policyTs = toTs(policy?.updatedAt);
 
-    const entryTs = latest?.updatedAt ? new Date(latest.updatedAt).getTime() : 0;
-    const shareTs = latestShare?.createdAt ? new Date(latestShare.createdAt).getTime() : 0;
-    const policyTs = policy?.updatedAt ? new Date(policy.updatedAt).getTime() : 0;
-    const revision = Math.max(entryTs, shareTs, policyTs);
+    const revision = Math.max(
+      entryTs,
+      shareTs,
+      vaultPermTs,
+      folderPermTs,
+      deptMemberTs,
+      deptPermTs,
+      policyTs
+    );
+
+    const fingerprint = [
+      entryAgg._count?._all || 0,
+      entryTs,
+      shareAgg._count?._all || 0,
+      shareTs,
+      vaultPermAgg._count?._all || 0,
+      vaultPermTs,
+      folderPermAgg._count?._all || 0,
+      folderPermTs,
+      deptMemberAgg._count?._all || 0,
+      deptMemberTs,
+      deptPermAgg._count?._all || 0,
+      deptPermTs,
+      policyTs,
+      policy?.restrictReadOnlyToAutofill ? 1 : 0,
+    ].join(':');
+
+    const syncHash = crypto
+      .createHash('sha256')
+      .update(fingerprint)
+      .digest('hex')
+      .slice(0, 16);
+
     res.json({
       revision,
+      syncHash,
       unread,
       serverTime: Date.now(),
     });
