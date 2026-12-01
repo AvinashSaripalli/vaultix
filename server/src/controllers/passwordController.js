@@ -135,13 +135,15 @@ const getVaultType = async (vaultId) => {
   }
 };
 
-const toClientPassword = (pw, userId) => {
+const toClientPassword = (pw, userId, canViewSecrets = true, effectiveAccess = null) => {
   const allWrappedKeys = pw.wrappedKeys || {};
   const { wrappedKeys, ...rest } = pw;
   return {
     ...rest,
     myWrappedKey: allWrappedKeys[userId] || null,
     wrappedUserIds: Object.keys(allWrappedKeys),
+    canViewSecrets,
+    ...(effectiveAccess ? { effectiveAccess } : {}),
   };
 };
 
@@ -523,8 +525,12 @@ const importPasswordsFromExcel = async (req, res) => {
 const getPasswordsByVault = async (req, res) => {
   try {
     const admin = await isAdminUser(req.user.id);
+    const policy = await getEffectiveOrganizationPolicy();
+    const restrictReadOnly = policy?.restrictReadOnlyToAutofill !== false;
 
     let passwords;
+    const folderAccessMap = new Map();
+    let resolvedVaultAccess = admin ? 'ADMINISTRATOR' : null;
 
     if (admin) {
       passwords = await prisma.passwordEntry.findMany({
@@ -580,11 +586,13 @@ const getPasswordsByVault = async (req, res) => {
         const directPerm = f.permissions?.[0];
         if (directPerm && directPerm.accessLevel && directPerm.accessLevel !== 'FORBIDDEN') {
           accessibleFolderIds.push(f.id);
+          folderAccessMap.set(f.id, directPerm.accessLevel);
         }
       }
       const folderIds = accessibleFolderIds;
 
       const vaultAccess = await getVaultAccess(req.params.vaultId, req.user.id);
+      resolvedVaultAccess = vaultAccess;
       const hasVaultLevelAccess =
         vaultAccess &&
         ['ADMINISTRATOR', 'FULL_ACCESS', 'READ_WRITE', 'READ_ONLY'].includes(vaultAccess);
@@ -629,7 +637,18 @@ const getPasswordsByVault = async (req, res) => {
     }
 
     const userId = req.user.id;
-    const result = passwords.map((pw) => toClientPassword(pw, userId));
+    const result = passwords.map((pw) => {
+      if (admin) {
+        return toClientPassword(pw, userId, true, 'ADMINISTRATOR');
+      }
+      const effectiveAccess = pw.folderId
+        ? folderAccessMap.get(pw.folderId) || resolvedVaultAccess
+        : pw.createdById === userId
+          ? 'ADMINISTRATOR'
+          : resolvedVaultAccess;
+      const canViewSecrets = !(restrictReadOnly && effectiveAccess === 'READ_ONLY');
+      return toClientPassword(pw, userId, canViewSecrets, effectiveAccess);
+    });
 
     res.json(result);
   } catch (error) {
@@ -694,11 +713,16 @@ const getPasswordById = async (req, res) => {
 
     const allWrappedKeys = password.wrappedKeys || {};
     const { wrappedKeys, ...passwordData } = password;
+    const policy = await getEffectiveOrganizationPolicy();
+    const restrictReadOnly = policy?.restrictReadOnlyToAutofill !== false;
+    const canViewSecrets = !(restrictReadOnly && access === 'READ_ONLY');
 
     res.json({
       ...passwordData,
       myWrappedKey: allWrappedKeys[req.user.id] || null,
       wrappedUserIds: Object.keys(allWrappedKeys),
+      canViewSecrets,
+      effectiveAccess: access,
     });
   } catch (error) {
     console.error('Get password by id error:', error);
@@ -1839,6 +1863,14 @@ const getPasswordRevisions = async (req, res) => {
     const access = await getPasswordItemAccess(existingPassword, req.user.id);
     if (!access) {
       return res.status(403).json({ message: 'Access denied' });
+    }
+
+    const policy = await getEffectiveOrganizationPolicy();
+    const restrictReadOnly = policy?.restrictReadOnlyToAutofill !== false;
+    if (restrictReadOnly && access === 'READ_ONLY') {
+      return res.status(403).json({
+        message: 'Version history is disabled under the Read-Only Autofill-Only security policy.',
+      });
     }
 
     const revisions = await prisma.passwordRevision.findMany({

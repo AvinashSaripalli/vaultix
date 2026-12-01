@@ -38,6 +38,7 @@ export default function MobileSharedWithMeSheet({ isOpen, onClose }) {
     setRevealed(false);
     hapticLight();
 
+    if (item.canViewSecrets === false || item.password?.canViewSecrets === false) return;
     if (decryptedMap[item.id]) return;
 
     try {
@@ -86,6 +87,10 @@ export default function MobileSharedWithMeSheet({ isOpen, onClose }) {
   });
 
   const activeDecrypted = selectedShare ? decryptedMap[selectedShare.id] : null;
+  const isSelectedAutofillOnly = Boolean(
+    selectedShare &&
+    (selectedShare.canViewSecrets === false || selectedShare.password?.canViewSecrets === false)
+  );
 
   return (
     <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex flex-col justify-end select-none animate-fadeIn">
@@ -134,7 +139,19 @@ export default function MobileSharedWithMeSheet({ isOpen, onClose }) {
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 Shared by <span className="font-bold text-slate-700 dark:text-slate-300">{selectedShare.sharedBy?.fullName || 'Colleague'}</span>
               </p>
+              {isSelectedAutofillOnly && (
+                <div className="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/60 text-[10px] font-bold">
+                  <ShieldCheck size={12} />
+                  <span>Autofill-Only • Secrets Hidden by Policy</span>
+                </div>
+              )}
             </div>
+
+            {isSelectedAutofillOnly && (
+              <div className="p-3 rounded-2xl bg-amber-50/70 dark:bg-amber-950/25 border border-amber-200/80 dark:border-amber-800/50 text-[11px] text-amber-800 dark:text-amber-300 leading-relaxed">
+                Passwords, notes, and sensitive fields are hidden under organization Read-Only policy. Open this site in Chrome and use the Vaultix Extension to sign in.
+              </div>
+            )}
 
             {/* Credential Inset Card */}
             <div className="rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 divide-y divide-slate-200 dark:divide-slate-800/80 overflow-hidden shadow-xs">
@@ -162,25 +179,31 @@ export default function MobileSharedWithMeSheet({ isOpen, onClose }) {
                 <div>
                   <span className="text-[10px] font-bold uppercase text-slate-400 block">Password</span>
                   <p className="text-xs font-mono font-bold text-slate-900 dark:text-white tracking-wider mt-0.5 select-all">
-                    {revealed ? activeDecrypted?.password || '••••••••••••' : '••••••••••••••••'}
+                    {!isSelectedAutofillOnly && revealed ? activeDecrypted?.password || '••••••••••••' : '••••••••••••••••'}
                   </p>
                 </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setRevealed(!revealed)}
-                    className="p-1.5 rounded-lg bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700"
-                  >
-                    {revealed ? <EyeOff size={14} /> : <Eye size={14} />}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleCopy('password', activeDecrypted?.password, 'Password')}
-                    className="px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-600 text-white shadow-xs"
-                  >
-                    {copiedField === 'password' ? <Check size={12} /> : <Copy size={12} />}
-                  </button>
-                </div>
+                {isSelectedAutofillOnly ? (
+                  <span className="px-2 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800/60 text-[10px] font-bold shrink-0">
+                    Autofill Only
+                  </span>
+                ) : (
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setRevealed(!revealed)}
+                      className="p-1.5 rounded-lg bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700"
+                    >
+                      {revealed ? <EyeOff size={14} /> : <Eye size={14} />}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleCopy('password', activeDecrypted?.password, 'Password')}
+                      className="px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-600 text-white shadow-xs"
+                    >
+                      {copiedField === 'password' ? <Check size={12} /> : <Copy size={12} />}
+                    </button>
+                  </div>
+                )}
               </div>
 
               {/* URL */}
@@ -205,7 +228,7 @@ export default function MobileSharedWithMeSheet({ isOpen, onClose }) {
             </div>
 
             {/* Note (if any) */}
-            {activeDecrypted?.note && (
+            {!isSelectedAutofillOnly && activeDecrypted?.note && (
               <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1 text-xs">
                 <span className="text-[10px] font-bold uppercase text-slate-400">Decrypted Note</span>
                 <p className="text-slate-700 dark:text-slate-300 whitespace-pre-wrap">{activeDecrypted.note}</p>

@@ -19,6 +19,7 @@ export default function MobilePoliciesSheet({ isOpen, onClose }) {
   const [maxVaultTimeoutMinutes, setMaxVaultTimeoutMinutes] = useState(null);
   const [clipboardTimeoutSeconds, setClipboardTimeoutSeconds] = useState(null);
   const [requireDualAdminApproval, setRequireDualAdminApproval] = useState(true);
+  const [restrictReadOnlyToAutofill, setRestrictReadOnlyToAutofill] = useState(true);
 
   const authHeaders = useMemo(() => ({
     headers: { Authorization: `Bearer ${token}` }
@@ -29,14 +30,15 @@ export default function MobilePoliciesSheet({ isOpen, onClose }) {
       setLoading(true);
       setError('');
       const res = await api.get('/organization-policy', authHeaders);
-      const data = res.data;
+      const data = res.data?.policy || res.data;
       if (data) {
         setRequireTwoFactor(Boolean(data.requireTwoFactor));
         setMinMasterPasswordLength(data.minMasterPasswordLength || 8);
-        setRequireMasterPasswordSpecial(Boolean(data.requireMasterPasswordSpecial));
+        setRequireMasterPasswordSpecial(data.requireMasterPasswordSpecial !== false);
         setMaxVaultTimeoutMinutes(data.maxVaultTimeoutMinutes);
         setClipboardTimeoutSeconds(data.clipboardTimeoutSeconds);
-        setRequireDualAdminApproval(Boolean(data.requireDualAdminApproval));
+        setRequireDualAdminApproval(data.requireDualAdminApproval !== false);
+        setRestrictReadOnlyToAutofill(data.restrictReadOnlyToAutofill !== false);
       }
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to fetch policies');
@@ -70,6 +72,7 @@ export default function MobilePoliciesSheet({ isOpen, onClose }) {
         maxVaultTimeoutMinutes,
         clipboardTimeoutSeconds,
         requireDualAdminApproval,
+        restrictReadOnlyToAutofill,
       }, authHeaders);
       hapticSuccess();
       setSuccess('Organization policies updated successfully.');
@@ -188,6 +191,20 @@ export default function MobilePoliciesSheet({ isOpen, onClose }) {
                   checked={requireDualAdminApproval}
                   onChange={(e) => setRequireDualAdminApproval(e.target.checked)}
                   className="w-4 h-4 accent-indigo-600 rounded cursor-pointer"
+                />
+              </div>
+
+              {/* Read-Only Autofill-Only Mode */}
+              <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+                <div>
+                  <h4 className="text-xs font-bold text-slate-900 dark:text-white">Read-Only Autofill-Only Mode</h4>
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400">Hide passwords &amp; sensitive fields for Read-Only users and item shares (extension autofill active)</p>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={restrictReadOnlyToAutofill}
+                  onChange={(e) => setRestrictReadOnlyToAutofill(e.target.checked)}
+                  className="w-4 h-4 accent-rose-600 rounded cursor-pointer shrink-0"
                 />
               </div>
 

@@ -102,6 +102,7 @@ export default function MobileItemDetailSheet({
   if (!item) return null;
 
   const itemType = item.type || 'LOGIN';
+  const isAutofillOnly = item.canViewSecrets === false;
 
   const handleCopy = (field, text, label) => {
     if (!text) return;
@@ -111,7 +112,7 @@ export default function MobileItemDetailSheet({
     setTimeout(() => setCopiedField(null), 1800);
   };
 
-  const displayPassword = revealed
+  const displayPassword = !isAutofillOnly && revealed
     ? decryptedPassword || item.password || '••••••••••••'
     : '••••••••••••••••';
 
@@ -241,7 +242,22 @@ export default function MobileItemDetailSheet({
               <span>Protected Sensitive Item</span>
             </div>
           )}
+          {isAutofillOnly && (
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 mt-2 rounded-full text-[11px] font-bold bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/70">
+              <Lock size={12} className="shrink-0" />
+              <span>Autofill-Only Policy • Secrets Hidden</span>
+            </div>
+          )}
         </div>
+
+        {isAutofillOnly && (
+          <div className="p-3 rounded-2xl bg-amber-50/70 dark:bg-amber-950/25 border border-amber-200/80 dark:border-amber-800/50 text-[11px] text-amber-800 dark:text-amber-300 leading-relaxed flex items-start gap-2">
+            <Lock size={14} className="shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
+            <span>
+              Passwords, notes, and sensitive fields are hidden under organization Read-Only policy. Open this site in Chrome and use the Vaultix Extension to sign in.
+            </span>
+          </div>
+        )}
 
         {/* 1. LOGIN TYPE DETAILS */}
         {itemType === 'LOGIN' && (
@@ -282,40 +298,47 @@ export default function MobileItemDetailSheet({
                   {displayPassword}
                 </p>
               </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => {
-                    hapticLight();
-                    if (!revealed) {
-                      checkSensitiveVerification(() => setRevealed(true));
-                    } else {
-                      setRevealed(false);
-                    }
-                  }}
-                  className="p-1.5 rounded-lg bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700 active:scale-95 transition shadow-xs"
-                  title={revealed ? 'Hide' : 'Show'}
-                >
-                  {revealed ? <EyeOff size={14} /> : <Eye size={14} />}
-                </button>
+              {isAutofillOnly ? (
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800/60 text-[10px] font-bold shrink-0">
+                  <Lock size={11} />
+                  <span>Autofill Only</span>
+                </span>
+              ) : (
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      hapticLight();
+                      if (!revealed) {
+                        checkSensitiveVerification(() => setRevealed(true));
+                      } else {
+                        setRevealed(false);
+                      }
+                    }}
+                    className="p-1.5 rounded-lg bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700 active:scale-95 transition shadow-xs"
+                    title={revealed ? 'Hide' : 'Show'}
+                  >
+                    {revealed ? <EyeOff size={14} /> : <Eye size={14} />}
+                  </button>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    checkSensitiveVerification(() => {
-                      handleCopy('password', decryptedPassword || item.password, 'Password');
-                    });
-                  }}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-bold inline-flex items-center gap-1 transition active:scale-95 ${
-                    copiedField === 'password'
-                      ? 'bg-emerald-600 text-white shadow-xs'
-                      : 'bg-indigo-600 text-white shadow-xs shadow-indigo-600/30'
-                  }`}
-                >
-                  {copiedField === 'password' ? <Check size={12} /> : <Copy size={12} />}
-                  <span>{copiedField === 'password' ? 'Copied' : 'Copy'}</span>
-                </button>
-              </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      checkSensitiveVerification(() => {
+                        handleCopy('password', decryptedPassword || item.password, 'Password');
+                      });
+                    }}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-bold inline-flex items-center gap-1 transition active:scale-95 ${
+                      copiedField === 'password'
+                        ? 'bg-emerald-600 text-white shadow-xs'
+                        : 'bg-indigo-600 text-white shadow-xs shadow-indigo-600/30'
+                    }`}
+                  >
+                    {copiedField === 'password' ? <Check size={12} /> : <Copy size={12} />}
+                    <span>{copiedField === 'password' ? 'Copied' : 'Copy'}</span>
+                  </button>
+                </div>
+              )}
             </div>
 
             {/* Website URL */}
@@ -342,8 +365,26 @@ export default function MobileItemDetailSheet({
           </div>
         )}
 
+        {/* Restricted non-LOGIN details */}
+        {isAutofillOnly && itemType !== 'LOGIN' && (
+          <div className="rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-4 flex items-center justify-between gap-3">
+            <div>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                Sensitive Item Data
+              </span>
+              <p className="text-xs font-mono text-slate-500 dark:text-slate-400 mt-0.5">
+                ••••••••••••••••
+              </p>
+            </div>
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800/60 text-[10px] font-bold shrink-0">
+              <Lock size={11} />
+              <span>Hidden by Policy</span>
+            </span>
+          </div>
+        )}
+
         {/* 2. CARD TYPE DETAILS */}
-        {itemType === 'CARD' && (
+        {!isAutofillOnly && itemType === 'CARD' && (
           <div className="rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 divide-y divide-slate-200 dark:divide-slate-800/80 overflow-hidden shadow-xs">
             {/* Cardholder Name */}
             <div className="p-3.5 flex items-center justify-between gap-3">
@@ -448,7 +489,7 @@ export default function MobileItemDetailSheet({
         )}
 
         {/* 3. SECURE NOTE TYPE DETAILS */}
-        {itemType === 'SECURE_NOTE' && (
+        {!isAutofillOnly && itemType === 'SECURE_NOTE' && (
           <div className="rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-3.5 space-y-2 shadow-xs">
             <div className="flex items-center justify-between">
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
@@ -491,7 +532,7 @@ export default function MobileItemDetailSheet({
         )}
 
         {/* 4. IDENTITY TYPE DETAILS */}
-        {itemType === 'IDENTITY' && (
+        {!isAutofillOnly && itemType === 'IDENTITY' && (
           <div className="rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 divide-y divide-slate-200 dark:divide-slate-800/80 overflow-hidden shadow-xs text-xs">
             {/* Full Name */}
             <div className="p-3 flex items-center justify-between">
@@ -570,7 +611,7 @@ export default function MobileItemDetailSheet({
         )}
 
         {/* Custom Fields (if any) */}
-        {customFieldsList.length > 0 && (
+        {!isAutofillOnly && customFieldsList.length > 0 && (
           <div className="space-y-1.5">
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 px-1">
               Custom Attributes
@@ -596,7 +637,7 @@ export default function MobileItemDetailSheet({
         )}
 
         {/* Notes (if login or card has notes) */}
-        {itemType !== 'SECURE_NOTE' && (decryptedNote || item.note || item.notes) && (
+        {!isAutofillOnly && itemType !== 'SECURE_NOTE' && (decryptedNote || item.note || item.notes) && (
           <div className="rounded-2xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 p-3.5 space-y-1 text-xs shadow-xs">
             <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
               Notes

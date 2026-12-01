@@ -361,9 +361,26 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
           return;
         }
 
-        const creds = (cache.creds || []).filter(
-          (c) => tabHost && hostMatches(tabHost, c.url)
-        );
+        const creds = (cache.creds || [])
+          .filter((c) => tabHost && hostMatches(tabHost, c.url))
+          .map((c) =>
+            c.canViewSecrets === false
+              ? {
+                  id: c.id,
+                  type: c.type,
+                  name: c.name,
+                  login: c.login,
+                  url: c.url,
+                  folderId: c.folderId,
+                  folderName: c.folderName,
+                  vaultId: c.vaultId,
+                  vaultName: c.vaultName,
+                  password: c.password,
+                  shared: c.shared,
+                  canViewSecrets: false,
+                }
+              : c
+          );
 
         sendResponse({ ok: true, creds, unlocked: true });
       } catch {

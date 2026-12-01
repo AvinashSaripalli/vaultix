@@ -1788,16 +1788,25 @@ const verifyEmail = async (req, res) => {
 const getSyncStatus = async (req, res) => {
   try {
     const userId = req.user.id;
-    const latest = await prisma.passwordEntry.findFirst({
-      where: {
-        OR: [
-          { createdById: userId },
-          { vault: { permissions: { some: { userId } } } },
-        ],
-      },
-      orderBy: { updatedAt: 'desc' },
-      select: { updatedAt: true },
-    });
+    const [latest, latestShare, policy] = await Promise.all([
+      prisma.passwordEntry.findFirst({
+        where: {
+          OR: [
+            { createdById: userId },
+            { vault: { permissions: { some: { userId } } } },
+            { folder: { permissions: { some: { userId } } } },
+          ],
+        },
+        orderBy: { updatedAt: 'desc' },
+        select: { updatedAt: true },
+      }),
+      prisma.passwordShare.findFirst({
+        where: { sharedWithId: userId },
+        orderBy: { createdAt: 'desc' },
+        select: { createdAt: true },
+      }),
+      getEffectiveOrganizationPolicy(),
+    ]);
 
     const unread = await prisma.notification.count({
       where: {
@@ -1806,7 +1815,10 @@ const getSyncStatus = async (req, res) => {
       },
     });
 
-    const revision = latest?.updatedAt ? new Date(latest.updatedAt).getTime() : 0;
+    const entryTs = latest?.updatedAt ? new Date(latest.updatedAt).getTime() : 0;
+    const shareTs = latestShare?.createdAt ? new Date(latestShare.createdAt).getTime() : 0;
+    const policyTs = policy?.updatedAt ? new Date(policy.updatedAt).getTime() : 0;
+    const revision = Math.max(entryTs, shareTs, policyTs);
     res.json({
       revision,
       unread,

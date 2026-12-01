@@ -154,6 +154,9 @@ function SharedWithMePage() {
 
   const handleRequestDecrypt = async (item) => {
     if (!item) return false;
+    if (item.canViewSecrets === false || item.password?.canViewSecrets === false) {
+      return false;
+    }
     if (decryptedData[item.id]) return true;
 
     const password = item.password;
@@ -271,6 +274,9 @@ function SharedWithMePage() {
 
   const handleSelectShare = (item) => {
     setSelectedShareId(item.id);
+    if (item.canViewSecrets === false || item.password?.canViewSecrets === false) {
+      return;
+    }
     if (!isItemUnlocked(item.id)) {
       setPendingActionItem(item);
       setReVerifyOpen(true);
@@ -601,6 +607,7 @@ function SharedWithMePage() {
                 <div className="p-4 sm:p-6 lg:p-7 bg-white dark:bg-slate-800 min-h-[640px]">
                   <SharedItemDetailsPanel
                     item={selectedShare}
+                    isAutofillOnly={selectedShare?.canViewSecrets === false || selectedShare?.password?.canViewSecrets === false}
                     isUnlocked={isItemUnlocked(selectedShare?.id)}
                     onUnlock={handleUnlockCurrent}
                     decrypted={selectedShare ? decryptedData[selectedShare.id] : null}

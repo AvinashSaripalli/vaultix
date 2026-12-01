@@ -218,7 +218,7 @@ function PasswordDetailsPanel({ onShareVault, onAddLogin, onBackToList }) {
   useEffect(() => {
     if (!selectedPasswordId) return;
     const activeItem = passwords.find((item) => item.id === selectedPasswordId);
-    if (!activeItem) return;
+    if (!activeItem || activeItem.canViewSecrets === false) return;
 
     decryptWithRefreshRetry(activeItem.id)
       .then(({ originalPassword, originalNote, originalFields }) => {
@@ -281,6 +281,17 @@ function PasswordDetailsPanel({ onShareVault, onAddLogin, onBackToList }) {
 
   const handleAction = (actionName, item) => {
     if (!item) return;
+
+    if (
+      item.canViewSecrets === false &&
+      ['view', 'copy-password', 'edit'].includes(actionName)
+    ) {
+      showToast(
+        'Secrets are masked under Autofill-Only policy. Use the Vaultix Chrome Extension to autofill.',
+        'info'
+      );
+      return;
+    }
 
     if (actionName === 'view' && visiblePasswords[item.id]) {
       setVisiblePasswords((prev) => ({
@@ -487,6 +498,17 @@ function PasswordDetailsPanel({ onShareVault, onAddLogin, onBackToList }) {
 
       if (!activePassword) return;
 
+      if (
+        activePassword.canViewSecrets === false &&
+        ['view', 'copy-password', 'edit'].includes(actionName)
+      ) {
+        showToast(
+          'Secrets are masked under Autofill-Only policy. Use the Vaultix Chrome Extension to autofill.',
+          'info'
+        );
+        return;
+      }
+
       if (actionName === 'delete' && canDelete) {
         setConfirmDelete({ open: true, name: activePassword.name, passwordId: activePassword.id });
         return;
@@ -564,6 +586,7 @@ function PasswordDetailsPanel({ onShareVault, onAddLogin, onBackToList }) {
   };
 
   const isLoginGroup = !selectedPassword.type || selectedPassword.type === 'LOGIN';
+  const isSecretRestricted = selectedPassword?.canViewSecrets === false;
   const canAddLogin =
     !isForbidden &&
     isLoginGroup &&
@@ -595,23 +618,25 @@ function PasswordDetailsPanel({ onShareVault, onAddLogin, onBackToList }) {
       <div className="sm:hidden mb-5">
         <div className="flex items-center justify-end pb-3 border-b border-slate-200/80 dark:border-slate-700/80 mb-3">
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setHistoryTargetItem(selectedPassword);
-                setHistoryModalOpen(true);
-              }}
-              className="h-8 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold inline-flex items-center gap-1 shadow-2xs active:scale-95 transition cursor-pointer"
-              title="Version History & Rollback"
-            >
-              <History size={14} className="text-indigo-600 dark:text-indigo-400" />
-              <span>History</span>
-              {selectedPassword?.currentVersion > 1 && (
-                <span className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400">
-                  v{selectedPassword.currentVersion}
-                </span>
-              )}
-            </button>
+            {!isSecretRestricted && (
+              <button
+                type="button"
+                onClick={() => {
+                  setHistoryTargetItem(selectedPassword);
+                  setHistoryModalOpen(true);
+                }}
+                className="h-8 px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold inline-flex items-center gap-1 shadow-2xs active:scale-95 transition cursor-pointer"
+                title="Version History & Rollback"
+              >
+                <History size={14} className="text-indigo-600 dark:text-indigo-400" />
+                <span>History</span>
+                {selectedPassword?.currentVersion > 1 && (
+                  <span className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400">
+                    v{selectedPassword.currentVersion}
+                  </span>
+                )}
+              </button>
+            )}
 
             {canAddLogin && onAddLogin && (
               <button
@@ -664,6 +689,12 @@ function PasswordDetailsPanel({ onShareVault, onAddLogin, onBackToList }) {
                     Secured
                   </span>
                 )}
+                {isSecretRestricted && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 text-amber-800 px-2.5 py-0.5 text-xs font-semibold dark:bg-amber-950/50 dark:text-amber-300 border border-amber-200 dark:border-amber-800/70 shrink-0">
+                    <Lock size={12} />
+                    Autofill-Only
+                  </span>
+                )}
               </div>
               <p className="text-xs text-slate-500 mt-0.5 dark:text-slate-400 break-words">
                 {sameNamePasswords.length > 1
@@ -674,23 +705,25 @@ function PasswordDetailsPanel({ onShareVault, onAddLogin, onBackToList }) {
           </div>
         </div>
         <div className="flex items-center flex-wrap gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => {
-              setHistoryTargetItem(selectedPassword);
-              setHistoryModalOpen(true);
-            }}
-            className="h-9 sm:h-10 px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition shadow-2xs cursor-pointer hover:border-slate-300 dark:hover:border-slate-600"
-            title="Inspect version history and roll back if needed"
-          >
-            <History size={15} className="text-indigo-600 dark:text-indigo-400" />
-            <span>Version History</span>
-            {selectedPassword?.currentVersion > 1 && (
-              <span className="ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
-                v{selectedPassword.currentVersion}
-              </span>
-            )}
-          </button>
+          {!isSecretRestricted && (
+            <button
+              type="button"
+              onClick={() => {
+                setHistoryTargetItem(selectedPassword);
+                setHistoryModalOpen(true);
+              }}
+              className="h-9 sm:h-10 px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition shadow-2xs cursor-pointer hover:border-slate-300 dark:hover:border-slate-600"
+              title="Inspect version history and roll back if needed"
+            >
+              <History size={15} className="text-indigo-600 dark:text-indigo-400" />
+              <span>Version History</span>
+              {selectedPassword?.currentVersion > 1 && (
+                <span className="ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                  v{selectedPassword.currentVersion}
+                </span>
+              )}
+            </button>
+          )}
 
           {canAddLogin && onAddLogin && (
             <button
@@ -757,8 +790,38 @@ function PasswordDetailsPanel({ onShareVault, onAddLogin, onBackToList }) {
 
       {activeTab === 'credentials' && (
       <div className="space-y-5">
+        {isSecretRestricted && (
+          <div className="rounded-2xl border border-amber-200/90 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/25 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-2.5 text-amber-900 dark:text-amber-200">
+              <Lock size={16} className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+              <div className="text-xs leading-relaxed">
+                <p className="font-bold">Autofill-Only Access (Secrets Hidden)</p>
+                <p className="text-amber-800/90 dark:text-amber-300/90 mt-0.5">
+                  Passwords, notes, version history, and sensitive fields are hidden under your organization&apos;s Read-Only policy. Open the target website and use the Vaultix Chrome Extension to autofill.
+                </p>
+              </div>
+            </div>
+            {selectedPassword.url && (
+              <a
+                href={
+                  selectedPassword.url.startsWith('http')
+                    ? selectedPassword.url
+                    : `https://${selectedPassword.url}`
+                }
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shrink-0 transition shadow-xs"
+              >
+                <ExternalLink size={13} />
+                <span>Open Website</span>
+              </a>
+            )}
+          </div>
+        )}
+
         {sameNamePasswords.map((item, index) => {
-          const isVisible = !!visiblePasswords[item.id];
+          const itemSecretRestricted = item.canViewSecrets === false;
+          const isVisible = !itemSecretRestricted && !!visiblePasswords[item.id];
           const tagNames = getTagNames(item);
           const isLoginItem = !item.type || item.type === 'LOGIN';
           const decryptedFields = decryptedFieldsMap[item.id] || {};
@@ -837,18 +900,20 @@ function PasswordDetailsPanel({ onShareVault, onAddLogin, onBackToList }) {
                 </div>
 
                 <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setHistoryTargetItem(item);
-                      setHistoryModalOpen(true);
-                    }}
-                    className="w-9 h-9 rounded-xl border border-slate-200 flex items-center justify-center hover:bg-indigo-50 text-slate-600 hover:text-indigo-600 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-indigo-900/30 dark:hover:text-indigo-400 transition"
-                    title="Version History & Rollback"
-                    aria-label="Version History"
-                  >
-                    <History size={16} />
-                  </button>
+                  {!itemSecretRestricted && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setHistoryTargetItem(item);
+                        setHistoryModalOpen(true);
+                      }}
+                      className="w-9 h-9 rounded-xl border border-slate-200 flex items-center justify-center hover:bg-indigo-50 text-slate-600 hover:text-indigo-600 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-indigo-900/30 dark:hover:text-indigo-400 transition"
+                      title="Version History & Rollback"
+                      aria-label="Version History"
+                    >
+                      <History size={16} />
+                    </button>
+                  )}
 
                   {canShare && (
                     <button
@@ -903,29 +968,38 @@ function PasswordDetailsPanel({ onShareVault, onAddLogin, onBackToList }) {
                       label="Password"
                       isMono={isVisible}
                       value={
-                        isVisible
-                          ? decryptedPasswords[item.id] || ''
-                          : '••••••••••••'
+                        itemSecretRestricted
+                          ? '••••••••••••'
+                          : isVisible
+                            ? decryptedPasswords[item.id] || ''
+                            : '••••••••••••'
                       }
                       action={
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleAction('view', item)
-                            }
-                            aria-label={isVisible ? 'Hide password' : 'Show password'}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-750 transition"
-                            title={isVisible ? 'Hide' : 'Reveal'}
-                          >
-                            {isVisible ? <EyeOff size={16} /> : <Eye size={16} />}
-                          </button>
+                        itemSecretRestricted ? (
+                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 px-2.5 py-1 rounded-lg">
+                            <Lock size={11} />
+                            Autofill Only
+                          </span>
+                        ) : (
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleAction('view', item)
+                              }
+                              aria-label={isVisible ? 'Hide password' : 'Show password'}
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-750 transition"
+                              title={isVisible ? 'Hide' : 'Reveal'}
+                            >
+                              {isVisible ? <EyeOff size={16} /> : <Eye size={16} />}
+                            </button>
 
-                          <CopyIconButton
-                            onCopy={() => handleAction('copy-password', item)}
-                            title="Copy password"
-                          />
-                        </div>
+                            <CopyIconButton
+                              onCopy={() => handleAction('copy-password', item)}
+                              title="Copy password"
+                            />
+                          </div>
+                        )
                       }
                     />
 
@@ -964,6 +1038,31 @@ function PasswordDetailsPanel({ onShareVault, onAddLogin, onBackToList }) {
                             <ExternalLink size={16} />
                           </a>
                         ) : null
+                      }
+                    />
+                  </>
+                ) : itemSecretRestricted ? (
+                  <>
+                    {item.login && (
+                      <DetailRow
+                        label="Account / Login"
+                        value={item.login}
+                        action={
+                          <CopyIconButton
+                            onCopy={() => handleAction('copy-login', item)}
+                            title="Copy login"
+                          />
+                        }
+                      />
+                    )}
+                    <DetailRow
+                      label="Sensitive Details"
+                      value="••••••••••••"
+                      action={
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 px-2.5 py-1 rounded-lg">
+                          <Lock size={11} />
+                          Hidden by Policy
+                        </span>
                       }
                     />
                   </>
@@ -1162,9 +1261,15 @@ function PasswordDetailsPanel({ onShareVault, onAddLogin, onBackToList }) {
                 <DetailRow
                   label="Note"
                   value={
-                    isVisible
-                      ? decryptedNotes[item.id] || 'No note'
-                      : ''
+                    itemSecretRestricted ? (
+                      <span className="text-slate-400 dark:text-slate-500 italic text-xs">
+                        Hidden under Autofill-Only policy
+                      </span>
+                    ) : isVisible ? (
+                      decryptedNotes[item.id] || 'No note'
+                    ) : (
+                      ''
+                    )
                   }
                 />
 

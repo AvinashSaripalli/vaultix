@@ -1063,9 +1063,12 @@
         row.dataset.index = index;
 
         const initial = (cred.name || cred.login || 'V').charAt(0).toUpperCase();
-        const folderTag = cred.shared
+        const baseTag = cred.shared
           ? `🏢 ${cred.vaultName || 'Company'}`
           : (cred.folderName ? `📁 ${cred.folderName}` : '🔒 Personal');
+        const folderTag = cred.canViewSecrets === false
+          ? `${baseTag} • Autofill Only`
+          : baseTag;
 
         row.innerHTML = `
           <div class="account-avatar">${initial}</div>

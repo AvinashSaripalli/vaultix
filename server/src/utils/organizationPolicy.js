@@ -9,6 +9,7 @@ const DEFAULT_POLICY = {
   clipboardTimeoutSeconds: 30,
   requireDualAdminApproval: true,
   allowPersonalVaultExport: true,
+  restrictReadOnlyToAutofill: true,
 };
 
 let cachedPolicy = null;

@@ -36,9 +36,14 @@ const updateOrganizationPolicy = async (req, res) => {
       clipboardTimeoutSeconds,
       requireDualAdminApproval,
       allowPersonalVaultExport,
+      restrictReadOnlyToAutofill,
     } = req.body;
 
     const data = {};
+
+    if (restrictReadOnlyToAutofill !== undefined) {
+      data.restrictReadOnlyToAutofill = Boolean(restrictReadOnlyToAutofill);
+    }
 
     if (allowPersonalVaultExport !== undefined) {
       data.allowPersonalVaultExport = Boolean(allowPersonalVaultExport);
@@ -132,6 +137,7 @@ const getPublicOrganizationPolicy = async (req, res) => {
     const policy = await getEffectiveOrganizationPolicy();
     res.json({
       allowPersonalVaultExport: policy.allowPersonalVaultExport !== false,
+      restrictReadOnlyToAutofill: policy.restrictReadOnlyToAutofill !== false,
       clipboardTimeoutSeconds: policy.clipboardTimeoutSeconds ?? 30,
       maxVaultTimeoutMinutes: policy.maxVaultTimeoutMinutes ?? 30,
       minMasterPasswordLength: policy.minMasterPasswordLength ?? 8,

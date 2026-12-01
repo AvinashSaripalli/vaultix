@@ -1,7 +1,8 @@
 const prisma = require('../config/prisma');
 const generateId = require('../utils/generateId');
 const createNotification = require('../utils/createNotification');
-const { getPasswordItemAccess } = require('../utils/permissions');
+const { getPasswordItemAccess, isAdminUser } = require('../utils/permissions');
+const { getEffectiveOrganizationPolicy } = require('../utils/organizationPolicy');
 
 const sharePassword = async (req, res) => {
   try {
@@ -146,63 +147,90 @@ const sharePassword = async (req, res) => {
 
 const getSharedWithMe = async (req, res) => {
   try {
-    const currentUser = await prisma.user.findUnique({
-      where: { id: req.user.id },
-      select: { encryptionSalt: true },
-    });
-
-    const keyPair = await prisma.userKeyPair.findUnique({
-      where: { userId: req.user.id },
-      select: { encryptedPrivateKey: true, publicKey: true, salt: true },
-    });
-
-    const sharedPasswords = await prisma.passwordShare.findMany({
-      where: {
-        sharedWithId: req.user.id,
-      },
-      include: {
-        password: {
-          include: {
-            folder: true,
-            vault: {
-              select: {
-                id: true,
-                name: true,
-                type: true,
-                owner: {
-                  select: {
-                    id: true,
-                    fullName: true,
-                    email: true,
-                    // Needed by legacy shares that were never re-encrypted
-                    // for the recipient's key pair.
-                    encryptionSalt: true,
+    const [currentUser, keyPair, sharedPasswords, admin, policy] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: req.user.id },
+        select: { encryptionSalt: true },
+      }),
+      prisma.userKeyPair.findUnique({
+        where: { userId: req.user.id },
+        select: { encryptedPrivateKey: true, publicKey: true, salt: true },
+      }),
+      prisma.passwordShare.findMany({
+        where: {
+          sharedWithId: req.user.id,
+        },
+        include: {
+          password: {
+            include: {
+              folder: true,
+              vault: {
+                select: {
+                  id: true,
+                  name: true,
+                  type: true,
+                  owner: {
+                    select: {
+                      id: true,
+                      fullName: true,
+                      email: true,
+                      // Needed by legacy shares that were never re-encrypted
+                      // for the recipient's key pair.
+                      encryptionSalt: true,
+                    },
                   },
                 },
               },
-            },
-            tags: {
-              include: {
-                tag: true,
+              tags: {
+                include: {
+                  tag: true,
+                },
               },
             },
           },
-        },
-        sharedBy: {
-          select: {
-            id: true,
-            fullName: true,
-            email: true,
+          sharedBy: {
+            select: {
+              id: true,
+              fullName: true,
+              email: true,
+            },
           },
         },
-      },
-      orderBy: {
-        createdAt: 'desc',
-      },
-    });
+        orderBy: {
+          createdAt: 'desc',
+        },
+      }),
+      isAdminUser(req.user.id),
+      getEffectiveOrganizationPolicy(),
+    ]);
+
+    const restrictReadOnly = policy?.restrictReadOnlyToAutofill !== false;
+
+    const enrichedShares = await Promise.all(
+      sharedPasswords.map(async (share) => {
+        let canViewSecrets = true;
+        if (!admin && restrictReadOnly) {
+          const itemAccess = share.password
+            ? await getPasswordItemAccess(share.password, req.user.id)
+            : null;
+          const hasWritableAccess =
+            itemAccess && ['ADMINISTRATOR', 'FULL_ACCESS', 'READ_WRITE'].includes(itemAccess);
+          if (!hasWritableAccess) {
+            canViewSecrets = false;
+          }
+        }
+        return {
+          ...share,
+          canViewSecrets,
+          password: share.password
+            ? { ...share.password, canViewSecrets }
+            : share.password,
+        };
+      })
+    );
 
     res.json({
-      sharedPasswords,
+      sharedPasswords: enrichedShares,
       userEncryptionSalt: currentUser?.encryptionSalt,
       userKeyPair: keyPair,
     });

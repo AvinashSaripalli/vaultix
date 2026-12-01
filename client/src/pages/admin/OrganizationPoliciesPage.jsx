@@ -67,6 +67,7 @@ function OrganizationPoliciesPage() {
   const [clipboardTimeoutSeconds, setClipboardTimeoutSeconds] = useState(30);
   const [requireDualAdminApproval, setRequireDualAdminApproval] = useState(true);
   const [allowPersonalVaultExport, setAllowPersonalVaultExport] = useState(true);
+  const [restrictReadOnlyToAutofill, setRestrictReadOnlyToAutofill] = useState(true);
 
   // Active Category Tab
   const [activeTab, setActiveTab] = useState('all'); // 'all' | 'auth' | 'session' | 'governance'
@@ -96,6 +97,7 @@ function OrganizationPoliciesPage() {
         setClipboardTimeoutSeconds(p.clipboardTimeoutSeconds ?? null);
         setRequireDualAdminApproval(p.requireDualAdminApproval !== false);
         setAllowPersonalVaultExport(p.allowPersonalVaultExport !== false);
+        setRestrictReadOnlyToAutofill(p.restrictReadOnlyToAutofill !== false);
         setUpdatedAt(p.updatedAt);
         setUpdatedBy(p.updatedBy);
       } catch (err) {
@@ -174,6 +176,7 @@ function OrganizationPoliciesPage() {
       setClipboardTimeoutSeconds(15);
       setRequireDualAdminApproval(true);
       setAllowPersonalVaultExport(false); // Strict DLP blocks personal exports
+      setRestrictReadOnlyToAutofill(true);
       showToast('Strict Compliance preset applied');
     } else if (preset === 'standard') {
       setRequireTwoFactor(true);
@@ -183,6 +186,7 @@ function OrganizationPoliciesPage() {
       setClipboardTimeoutSeconds(30);
       setRequireDualAdminApproval(true);
       setAllowPersonalVaultExport(true);
+      setRestrictReadOnlyToAutofill(true);
       showToast('Balanced Enterprise preset applied');
     } else if (preset === 'relaxed') {
       setRequireTwoFactor(false);
@@ -192,6 +196,7 @@ function OrganizationPoliciesPage() {
       setClipboardTimeoutSeconds(60);
       setRequireDualAdminApproval(false);
       setAllowPersonalVaultExport(true);
+      setRestrictReadOnlyToAutofill(false);
       showToast('Relaxed preset applied');
     }
   };
@@ -207,7 +212,8 @@ function OrganizationPoliciesPage() {
     requireMasterPasswordSpecial !== (originalPolicy.requireMasterPasswordSpecial !== false) ||
     clipboardTimeoutSeconds !== (originalPolicy.clipboardTimeoutSeconds ?? null) ||
     requireDualAdminApproval !== (originalPolicy.requireDualAdminApproval !== false) ||
-    allowPersonalVaultExport !== (originalPolicy.allowPersonalVaultExport !== false)
+    allowPersonalVaultExport !== (originalPolicy.allowPersonalVaultExport !== false) ||
+    restrictReadOnlyToAutofill !== (originalPolicy.restrictReadOnlyToAutofill !== false)
   );
 
   const handleReset = () => {
@@ -219,6 +225,7 @@ function OrganizationPoliciesPage() {
     setClipboardTimeoutSeconds(originalPolicy.clipboardTimeoutSeconds ?? null);
     setRequireDualAdminApproval(originalPolicy.requireDualAdminApproval !== false);
     setAllowPersonalVaultExport(originalPolicy.allowPersonalVaultExport !== false);
+    setRestrictReadOnlyToAutofill(originalPolicy.restrictReadOnlyToAutofill !== false);
     setSuccessMessage('');
     setErrorMessage('');
     showToast('Policies reset to active database state');
@@ -239,6 +246,7 @@ function OrganizationPoliciesPage() {
         clipboardTimeoutSeconds,
         requireDualAdminApproval,
         allowPersonalVaultExport,
+        restrictReadOnlyToAutofill,
       };
 
       const res = await api.put('/organization-policy', payload, {
@@ -422,7 +430,7 @@ function OrganizationPoliciesPage() {
                 : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700'
             }`}
           >
-            Session & DLP (3)
+            Session & DLP (4)
           </button>
           <button
             type="button"
@@ -816,6 +824,63 @@ function OrganizationPoliciesPage() {
                   <div className="mt-5 pt-3.5 border-t border-slate-100 dark:border-slate-700/80 flex items-center justify-between text-[11px] text-slate-400">
                     <span>Target: Personal Vaults</span>
                     <span className="font-semibold text-teal-600 dark:text-teal-400">Forensic Audit Log</span>
+                  </div>
+                </div>
+              )}
+
+              {/* Policy 7: Read-Only Autofill-Only Mode (DLP) */}
+              {(activeTab === 'all' || activeTab === 'session') && (
+                <div className="bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700/80 rounded-3xl p-5 sm:p-6 shadow-sm hover:border-slate-300 dark:hover:border-slate-600 transition flex flex-col justify-between">
+                  <div>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <div className="h-10 w-10 rounded-2xl bg-rose-100 dark:bg-rose-900/40 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+                          <ShieldAlert size={20} />
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100">
+                              Read-Only Autofill-Only Mode
+                            </h2>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                restrictReadOnlyToAutofill
+                                  ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300 border border-rose-200 dark:border-rose-800'
+                                  : 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
+                              }`}
+                            >
+                              {restrictReadOnlyToAutofill ? 'Secrets Hidden (Autofill Only)' : 'Reveal Allowed'}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-400">Zero-Visibility Secret Masking (Web, Mobile & Extension Popup)</p>
+                        </div>
+                      </div>
+
+                      {/* Custom Toggle Switch */}
+                      <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                        <input
+                          type="checkbox"
+                          checked={restrictReadOnlyToAutofill}
+                          onChange={(e) => setRestrictReadOnlyToAutofill(e.target.checked)}
+                          className="sr-only peer"
+                        />
+                        <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-slate-600 peer-checked:bg-rose-600"></div>
+                      </label>
+                    </div>
+
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-3 leading-relaxed">
+                      Hides plaintext passwords, secure notes, version history, and sensitive fields across Web, Mobile, and Extension popups for all Read-Only folder members and direct item shares. Browser autofill remains active.
+                    </p>
+
+                    <div className="mt-3 p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/40 border border-slate-100 dark:border-slate-750 flex items-start gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                      <Lock size={13} className="text-rose-500 shrink-0 mt-0.5" />
+                      <span>Prevents copying or viewing secrets while allowing users to sign in seamlessly via the Vaultix Chrome extension.</span>
+                    </div>
+                  </div>
+
+                  <div className="mt-5 pt-3.5 border-t border-slate-100 dark:border-slate-700/80 flex items-center justify-between text-[11px] text-slate-400">
+                    <span>Target: Read-Only Folders &amp; Item Shares</span>
+                    <span className="font-semibold text-rose-600 dark:text-rose-400">DLP Strict Masking</span>
                   </div>
                 </div>
               )}

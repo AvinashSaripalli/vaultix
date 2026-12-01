@@ -29,6 +29,7 @@ import {
 
 export default function SharedItemDetailsPanel({
   item,
+  isAutofillOnly = false,
   isUnlocked = false,
   onUnlock,
   decrypted,
@@ -113,7 +114,7 @@ export default function SharedItemDetailsPanel({
     );
   };
 
-  if (!isUnlocked) {
+  if (!isUnlocked && !isAutofillOnly) {
     return (
       <div className="space-y-6 min-w-0">
         {/* Mobile Back Button */}
@@ -246,6 +247,12 @@ export default function SharedItemDetailsPanel({
                   {passwordEntry.name || 'Untitled Credential'}
                 </h2>
                 <ItemTypeBadge type={itemType} />
+                {isAutofillOnly && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 text-amber-800 px-2.5 py-0.5 text-xs font-semibold dark:bg-amber-950/50 dark:text-amber-300 border border-amber-200 dark:border-amber-800/70 shrink-0">
+                    <Lock size={11} />
+                    Autofill-Only
+                  </span>
+                )}
               </div>
               <p className="text-xs text-slate-500 mt-0.5 dark:text-slate-400 break-words">
                 Shared by <strong className="font-semibold text-slate-700 dark:text-slate-300">{item.sharedBy?.fullName || 'User'}</strong> • {formatDate(item.createdAt)}
@@ -257,6 +264,35 @@ export default function SharedItemDetailsPanel({
 
       {/* Origin & Security Context Banner */}
       {renderOriginBanner()}
+
+      {isAutofillOnly && (
+        <div className="rounded-2xl border border-amber-200/90 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/25 p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5 text-amber-900 dark:text-amber-200">
+            <Lock size={16} className="text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <div className="text-xs leading-relaxed">
+              <p className="font-bold">Autofill-Only Shared Access (Secrets Hidden)</p>
+              <p className="text-amber-800/90 dark:text-amber-300/90 mt-0.5">
+                Passwords, notes, and sensitive fields are hidden under organization policy. Open the target website and use the Vaultix Chrome Extension to sign in.
+              </p>
+            </div>
+          </div>
+          {passwordEntry.url && (
+            <a
+              href={
+                passwordEntry.url.startsWith('http')
+                  ? passwordEntry.url
+                  : `https://${passwordEntry.url}`
+              }
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shrink-0 transition shadow-xs"
+            >
+              <ExternalLink size={13} />
+              <span>Open Website</span>
+            </a>
+          )}
+        </div>
+      )}
 
       {/* Tabs Row (Matching Company Vault Credentials & Fields vs Security) */}
       <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-700 pb-3 overflow-x-auto no-scrollbar">
@@ -330,9 +366,11 @@ export default function SharedItemDetailsPanel({
               {(itemType === 'LOGIN' || displayPassword || passwordEntry.encryptedPassword) && (
                 <DetailRow
                   label="Password"
-                  isMono={showPassword}
+                  isMono={!isAutofillOnly && showPassword}
                   value={
-                    isDecrypting ? (
+                    isAutofillOnly ? (
+                      '••••••••••••'
+                    ) : isDecrypting ? (
                       <span className="text-xs text-indigo-600 dark:text-indigo-400 font-medium">Decrypting...</span>
                     ) : showPassword ? (
                       displayPassword || '—'
@@ -341,31 +379,38 @@ export default function SharedItemDetailsPanel({
                     )
                   }
                   action={
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={handlePasswordVisibility}
-                        aria-label={showPassword ? 'Hide password' : 'Show password'}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-750 transition"
-                        title={showPassword ? 'Hide' : 'Reveal'}
-                      >
-                        {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          if (!displayPassword && onRequestDecrypt) {
-                            await onRequestDecrypt(item);
-                          } else if (displayPassword) {
-                            onCopy(displayPassword, 'Password');
-                          }
-                        }}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-750 transition"
-                        title="Copy password"
-                      >
-                        <Copy size={16} />
-                      </button>
-                    </div>
+                    isAutofillOnly ? (
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 px-2.5 py-1 rounded-lg">
+                        <Lock size={11} />
+                        Autofill Only
+                      </span>
+                    ) : (
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={handlePasswordVisibility}
+                          aria-label={showPassword ? 'Hide password' : 'Show password'}
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-750 transition"
+                          title={showPassword ? 'Hide' : 'Reveal'}
+                        >
+                          {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (!displayPassword && onRequestDecrypt) {
+                              await onRequestDecrypt(item);
+                            } else if (displayPassword) {
+                              onCopy(displayPassword, 'Password');
+                            }
+                          }}
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-750 transition"
+                          title="Copy password"
+                        >
+                          <Copy size={16} />
+                        </button>
+                      </div>
+                    )
                   }
                 />
               )}
@@ -416,8 +461,21 @@ export default function SharedItemDetailsPanel({
                 />
               )}
 
+              {isAutofillOnly && itemType !== 'LOGIN' && (
+                <DetailRow
+                  label="Sensitive Details"
+                  value="••••••••••••"
+                  action={
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 px-2.5 py-1 rounded-lg">
+                      <Lock size={11} />
+                      Hidden by Policy
+                    </span>
+                  }
+                />
+              )}
+
               {/* Dynamic Type-Specific Fields */}
-              {typeFieldDefs.map((field) => {
+              {!isAutofillOnly && typeFieldDefs.map((field) => {
                 const rawValue = fieldsObj?.[field.key];
                 if (!rawValue && !field.required) return null;
                 const masked = isFieldMasked(field);
@@ -473,7 +531,7 @@ export default function SharedItemDetailsPanel({
               })}
 
               {/* Custom Fields */}
-              {customFields.map((cf, idx) => {
+              {!isAutofillOnly && customFields.map((cf, idx) => {
                 const cfKey = `custom_${idx}`;
                 const isRevealed = Boolean(revealedFields[cfKey]);
                 const shownValue = cf.sensitive && !isRevealed ? '••••••••••••' : cf.value || '—';
@@ -516,7 +574,11 @@ export default function SharedItemDetailsPanel({
               <DetailRow
                 label="Note"
                 value={
-                  displayNote ? (
+                  isAutofillOnly ? (
+                    <span className="text-slate-400 dark:text-slate-500 italic text-xs">
+                      Hidden under Autofill-Only policy
+                    </span>
+                  ) : displayNote ? (
                     <span className="whitespace-pre-wrap">{displayNote}</span>
                   ) : passwordEntry.encryptedNote ? (
                     <button

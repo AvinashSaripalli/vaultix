@@ -359,6 +359,7 @@ model OrganizationPolicy {
   clipboardTimeoutSeconds      Int?
   requireDualAdminApproval     Boolean  @default(true)
   allowPersonalVaultExport     Boolean  @default(true)
+  restrictReadOnlyToAutofill   Boolean  @default(true)
   updatedById                  String?
   updatedAt                    DateTime @updatedAt
   createdAt                    DateTime @default(now())

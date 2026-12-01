@@ -328,6 +328,10 @@ export default function MobileRoot() {
 
     if (!item) return;
 
+    if (item.canViewSecrets === false) {
+      return;
+    }
+
     try {
       let pwd = '';
       let nt = '';
@@ -402,6 +406,16 @@ export default function MobileRoot() {
   // Quick copy from item list
   const handleQuickCopy = async (item) => {
     if (!item) return;
+
+    if (item.canViewSecrets === false) {
+      if (item.login) {
+        secureCopyText(item.login, 'Username');
+        showToast('Username Copied (Password Hidden by Policy)');
+      } else {
+        showToast('Secrets hidden under Autofill-Only policy');
+      }
+      return;
+    }
 
     const doCopy = async () => {
       if (!item?.encryptedPassword) {

@@ -403,6 +403,7 @@ async function loadCreds(force) {
       cached.cache &&
       cached.cache.creds.length > 0 &&
       cached.cache.creds.some((c) => 'folderName' in c) &&
+      cached.cache.creds.every((c) => 'canViewSecrets' in c) &&
       (lockMs === Infinity || Date.now() - cached.cache.ts < lockMs)
     ) {
       let isStale = false;
@@ -583,6 +584,7 @@ async function loadCreds(force) {
           ...s.password,
           vaultName: s.password.vault?.name || '',
           shared: true,
+          canViewSecrets: s.canViewSecrets !== false && s.password?.canViewSecrets !== false,
           shareKey: s.encryptedItemKey || null,
           rePassword: s.reEncryptedPassword || null,
           reFields: s.reEncryptedFields || null,
@@ -781,6 +783,7 @@ async function loadCreds(force) {
         fields: decryptedFields,
         isSensitive: !!entry.isSensitive,
         shared: !!entry.shared,
+        canViewSecrets: entry.canViewSecrets !== false,
       });
     }
 
@@ -1258,11 +1261,23 @@ function itemRow(cred, isMatch) {
     row1.appendChild(typeBadge);
   }
 
+  const canViewSecrets = cred.canViewSecrets !== false;
+
   if (isMatch) {
     const badge = document.createElement('span');
     badge.className = 'badge';
     badge.textContent = 'SITE MATCH';
     row1.appendChild(badge);
+  }
+
+  if (!canViewSecrets) {
+    const roBadge = document.createElement('span');
+    roBadge.className = 'badge';
+    roBadge.style.background = '#78350f';
+    roBadge.style.color = '#fde68a';
+    roBadge.textContent = 'AUTOFILL ONLY';
+    roBadge.title = 'Secrets are hidden by organization Read-Only policy';
+    row1.appendChild(roBadge);
   }
 
   // Folder and Vault metadata pills
@@ -1286,20 +1301,33 @@ function itemRow(cred, isMatch) {
   const loginLine = document.createElement('div');
   loginLine.className = 'login';
   if (cred.type === 'BANK_ACCOUNT') {
-    const details = [
-      cred.fields?.accountHolder,
-      cred.fields?.customerId ? `ID: ${cred.fields.customerId}` : (cred.login ? `ID: ${cred.login}` : ''),
-      cred.fields?.accountNumber ? `A/C: ••••${String(cred.fields.accountNumber).slice(-4)}` : '',
-    ].filter(Boolean);
+    const details = canViewSecrets
+      ? [
+          cred.fields?.accountHolder,
+          cred.fields?.customerId ? `ID: ${cred.fields.customerId}` : (cred.login ? `ID: ${cred.login}` : ''),
+          cred.fields?.accountNumber ? `A/C: ••••${String(cred.fields.accountNumber).slice(-4)}` : '',
+        ].filter(Boolean)
+      : [
+          cred.fields?.accountHolder,
+          cred.login ? `ID: ${cred.login}` : '',
+        ].filter(Boolean);
     loginLine.textContent = details.length ? details.join(' • ') : (cred.login || 'Bank Account');
   } else if (cred.type === 'CARD') {
-    const cardLast4 = cred.fields?.cardNumber ? `•••• ${String(cred.fields.cardNumber).slice(-4)}` : '';
-    const details = [
-      cred.fields?.cardholderName,
-      cred.fields?.brand,
-      cardLast4,
-      cred.fields?.expiry,
-    ].filter(Boolean);
+    const cardLast4 = canViewSecrets && cred.fields?.cardNumber
+      ? `•••• ${String(cred.fields.cardNumber).slice(-4)}`
+      : '';
+    const details = canViewSecrets
+      ? [
+          cred.fields?.cardholderName,
+          cred.fields?.brand,
+          cardLast4,
+          cred.fields?.expiry,
+        ].filter(Boolean)
+      : [
+          cred.fields?.cardholderName,
+          cred.fields?.brand,
+          'Card (Secrets Hidden)',
+        ].filter(Boolean);
     loginLine.textContent = details.length ? details.join(' • ') : (cred.login || 'Payment Card');
   } else {
     loginLine.textContent = cred.login || '(no username)';
@@ -1307,7 +1335,9 @@ function itemRow(cred, isMatch) {
 
   const passLine = document.createElement('div');
   passLine.className = 'pass';
-  if (cred.type === 'BANK_ACCOUNT') {
+  if (!canViewSecrets) {
+    passLine.textContent = '';
+  } else if (cred.type === 'BANK_ACCOUNT') {
     const extraInfo = [];
     if (cred.password) extraInfo.push(`Pass: ${cred.password}`);
     if (cred.fields?.transactionPassword) extraInfo.push(`Trans PIN: ${cred.fields.transactionPassword}`);
@@ -1332,100 +1362,118 @@ function itemRow(cred, isMatch) {
     const fillBtn = actionBtn('Fill', 'fill', () => doFill(cred));
     actions.appendChild(fillBtn);
 
-    if (cred.fields?.customerId || cred.login) {
+    if (canViewSecrets) {
+      if (cred.fields?.customerId || cred.login) {
+        actions.appendChild(actionBtn('Copy ID', '', () => {
+          copy(cred.fields?.customerId || cred.login, 'Customer ID copied');
+          logUse(cred, 'copy');
+        }));
+      }
+      if (cred.password) {
+        actions.appendChild(actionBtn('Copy pass', '', () => {
+          copy(cred.password, 'NetBanking password copied');
+          logUse(cred, 'copy');
+        }));
+      }
+      if (cred.fields?.transactionPassword) {
+        actions.appendChild(actionBtn('Copy PIN', '', () => {
+          copy(cred.fields.transactionPassword, 'Transaction PIN copied');
+          logUse(cred, 'copy');
+        }));
+      }
+      if (cred.fields?.accountNumber) {
+        actions.appendChild(actionBtn('Acc #', '', () => {
+          copy(cred.fields.accountNumber, 'Account number copied');
+          logUse(cred, 'copy');
+        }));
+      }
+      if (cred.fields?.routingNumber) {
+        actions.appendChild(actionBtn('IFSC', '', () => {
+          copy(cred.fields.routingNumber, 'Routing/IFSC code copied');
+          logUse(cred, 'copy');
+        }));
+      }
+
+      let revealed = false;
+      const showBtn = actionBtn('Show', '', () => {
+        revealed = !revealed;
+        passLine.style.display = revealed ? 'block' : 'none';
+        showBtn.textContent = revealed ? 'Hide' : 'Show';
+        if (revealed) logUse(cred, 'view');
+      });
+      actions.appendChild(showBtn);
+    } else if (cred.login) {
       actions.appendChild(actionBtn('Copy ID', '', () => {
-        copy(cred.fields?.customerId || cred.login, 'Customer ID copied');
-        logUse(cred, 'copy');
+        copy(cred.login, 'Login ID copied');
       }));
     }
-    if (cred.password) {
-      actions.appendChild(actionBtn('Copy pass', '', () => {
-        copy(cred.password, 'NetBanking password copied');
-        logUse(cred, 'copy');
-      }));
-    }
-    if (cred.fields?.transactionPassword) {
-      actions.appendChild(actionBtn('Copy PIN', '', () => {
-        copy(cred.fields.transactionPassword, 'Transaction PIN copied');
-        logUse(cred, 'copy');
-      }));
-    }
-    if (cred.fields?.accountNumber) {
-      actions.appendChild(actionBtn('Acc #', '', () => {
-        copy(cred.fields.accountNumber, 'Account number copied');
-        logUse(cred, 'copy');
-      }));
-    }
-    if (cred.fields?.routingNumber) {
-      actions.appendChild(actionBtn('IFSC', '', () => {
-        copy(cred.fields.routingNumber, 'Routing/IFSC code copied');
-        logUse(cred, 'copy');
-      }));
-    }
-
-    let revealed = false;
-    const showBtn = actionBtn('Show', '', () => {
-      revealed = !revealed;
-      passLine.style.display = revealed ? 'block' : 'none';
-      showBtn.textContent = revealed ? 'Hide' : 'Show';
-      if (revealed) logUse(cred, 'view');
-    });
-    actions.appendChild(showBtn);
   } else if (cred.type === 'CARD') {
-    if (cred.fields?.cardNumber) {
-      actions.appendChild(actionBtn('Card #', '', () => {
-        copy(cred.fields.cardNumber, 'Card number copied');
-        logUse(cred, 'copy');
-      }));
-    }
-    if (cred.fields?.expiry) {
-      actions.appendChild(actionBtn('Exp', '', () => {
-        copy(cred.fields.expiry, 'Expiry copied');
-        logUse(cred, 'copy');
-      }));
-    }
-    if (cred.fields?.cvv) {
-      actions.appendChild(actionBtn('CVV', '', () => {
-        copy(cred.fields.cvv, 'CVV copied');
-        logUse(cred, 'copy');
-      }));
-    }
-    if (cred.fields?.pin) {
-      actions.appendChild(actionBtn('PIN', '', () => {
-        copy(cred.fields.pin, 'Card PIN copied');
-        logUse(cred, 'copy');
-      }));
-    }
+    if (canViewSecrets) {
+      if (cred.fields?.cardNumber) {
+        actions.appendChild(actionBtn('Card #', '', () => {
+          copy(cred.fields.cardNumber, 'Card number copied');
+          logUse(cred, 'copy');
+        }));
+      }
+      if (cred.fields?.expiry) {
+        actions.appendChild(actionBtn('Exp', '', () => {
+          copy(cred.fields.expiry, 'Expiry copied');
+          logUse(cred, 'copy');
+        }));
+      }
+      if (cred.fields?.cvv) {
+        actions.appendChild(actionBtn('CVV', '', () => {
+          copy(cred.fields.cvv, 'CVV copied');
+          logUse(cred, 'copy');
+        }));
+      }
+      if (cred.fields?.pin) {
+        actions.appendChild(actionBtn('PIN', '', () => {
+          copy(cred.fields.pin, 'Card PIN copied');
+          logUse(cred, 'copy');
+        }));
+      }
 
-    let revealed = false;
-    const showBtn = actionBtn('Show', '', () => {
-      revealed = !revealed;
-      passLine.style.display = revealed ? 'block' : 'none';
-      showBtn.textContent = revealed ? 'Hide' : 'Show';
-      if (revealed) logUse(cred, 'view');
-    });
-    actions.appendChild(showBtn);
+      let revealed = false;
+      const showBtn = actionBtn('Show', '', () => {
+        revealed = !revealed;
+        passLine.style.display = revealed ? 'block' : 'none';
+        showBtn.textContent = revealed ? 'Hide' : 'Show';
+        if (revealed) logUse(cred, 'view');
+      });
+      actions.appendChild(showBtn);
+    } else {
+      const hiddenNote = document.createElement('span');
+      hiddenNote.style.fontSize = '10.5px';
+      hiddenNote.style.color = '#fbbf24';
+      hiddenNote.textContent = '🔒 Protected by Read-Only Policy';
+      actions.appendChild(hiddenNote);
+    }
   } else {
     // Standard LOGIN item
     const fillBtn = actionBtn('Fill', 'fill', () => doFill(cred));
     const copyUserBtn = actionBtn('Copy user', '', () => {
       copy(cred.login, 'Username copied');
     });
-    const copyPassBtn = actionBtn('Copy pass', '', () => {
-      copy(cred.password, 'Password copied');
-      logUse(cred, 'copy');
-    });
-    let revealed = false;
-    const showBtn = actionBtn('Show', '', () => {
-      revealed = !revealed;
-      passLine.style.display = revealed ? 'block' : 'none';
-      showBtn.textContent = revealed ? 'Hide' : 'Show';
-      if (revealed) logUse(cred, 'view');
-    });
-    actions.append(fillBtn, copyUserBtn, copyPassBtn, showBtn);
+    if (canViewSecrets) {
+      const copyPassBtn = actionBtn('Copy pass', '', () => {
+        copy(cred.password, 'Password copied');
+        logUse(cred, 'copy');
+      });
+      let revealed = false;
+      const showBtn = actionBtn('Show', '', () => {
+        revealed = !revealed;
+        passLine.style.display = revealed ? 'block' : 'none';
+        showBtn.textContent = revealed ? 'Hide' : 'Show';
+        if (revealed) logUse(cred, 'view');
+      });
+      actions.append(fillBtn, copyUserBtn, copyPassBtn, showBtn);
+    } else {
+      actions.append(fillBtn, copyUserBtn);
+    }
   }
 
-  if (cred.totpSecret) {
+  if (canViewSecrets && cred.totpSecret) {
     generateTOTP(cred.totpSecret).then((totp) => {
       if (!totp) return;
       const otpBtn = actionBtn(`OTP ${totp.code}`, '', () => {
