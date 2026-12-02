@@ -85,8 +85,9 @@ function PasswordDetailsPanel({ onShareVault, onAddLogin, onBackToList }) {
   const selectedFolderDeptMember = effectiveFolder?.departmentMembers?.find(
     (dm) => dm.user?.id === user?.id
   );
+  const isSuperAdminUser = user?.role === 'SUPER_ADMIN';
   const selectedFolderAccess = (() => {
-    if (['SUPER_ADMIN', 'ADMIN'].includes(user?.role)) return 'ADMINISTRATOR';
+    if (isSuperAdminUser) return 'ADMINISTRATOR';
     const direct = selectedFolderPermission?.accessLevel || null;
     const dept = selectedFolderDeptMember?.accessLevel || null;
 
@@ -109,7 +110,7 @@ function PasswordDetailsPanel({ onShareVault, onAddLogin, onBackToList }) {
 
   const canView =
     !isForbidden &&
-    (['SUPER_ADMIN', 'ADMIN'].includes(user?.role) ||
+    (isSuperAdminUser ||
       ['ADMINISTRATOR', 'READ_WRITE', 'READ_ONLY', 'FULL_ACCESS'].includes(
         selectedFolderAccess
       ) ||
@@ -117,14 +118,14 @@ function PasswordDetailsPanel({ onShareVault, onAddLogin, onBackToList }) {
 
   const canEdit =
     !isForbidden &&
-    (['SUPER_ADMIN', 'ADMIN'].includes(user?.role) ||
+    (isSuperAdminUser ||
       ['ADMINISTRATOR', 'READ_WRITE', 'FULL_ACCESS'].includes(
         selectedFolderAccess
       ));
 
   const canDelete =
     !isForbidden &&
-    (['SUPER_ADMIN', 'ADMIN'].includes(user?.role) ||
+    (isSuperAdminUser ||
       (isCreator &&
         ['ADMINISTRATOR', 'READ_WRITE', 'FULL_ACCESS'].includes(
           selectedFolderAccess
@@ -133,7 +134,7 @@ function PasswordDetailsPanel({ onShareVault, onAddLogin, onBackToList }) {
 
   const canShare =
     !isForbidden &&
-    (['SUPER_ADMIN', 'ADMIN'].includes(user?.role) ||
+    (isSuperAdminUser ||
       ['ADMINISTRATOR', 'FULL_ACCESS'].includes(selectedFolderAccess) ||
       isCreator);
 
@@ -261,7 +262,7 @@ function PasswordDetailsPanel({ onShareVault, onAddLogin, onBackToList }) {
         <p className="text-sm text-slate-500 dark:text-slate-400 max-w-sm mb-4">
           Select an item from the list to view its credentials, secrets, and details.
         </p>
-        {['SUPER_ADMIN', 'ADMIN'].includes(user?.role) && onShareVault && selectedVault && (
+        {isSuperAdminUser && onShareVault && selectedVault && (
           <button
             onClick={onShareVault}
             className="h-10 px-5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold dark:border-slate-600 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300 transition shadow-sm"
@@ -591,7 +592,7 @@ function PasswordDetailsPanel({ onShareVault, onAddLogin, onBackToList }) {
   const canAddLogin =
     !isForbidden &&
     isLoginGroup &&
-    (['SUPER_ADMIN', 'ADMIN'].includes(user?.role) ||
+    (isSuperAdminUser ||
       ['ADMINISTRATOR', 'FULL_ACCESS', 'READ_WRITE'].includes(
         selectedFolderAccess
       ));

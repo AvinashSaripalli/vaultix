@@ -56,13 +56,17 @@ export default function MobileFolderMembersSheet({
   }, [isOpen, folder?.id]);
 
   const owner = folderData?.vault?.owner || folderData?.owner || null;
-  const isCurrentUserOwner = owner?.id === user?.id;
+  const ownerHasImplicitAdmin =
+    Boolean(owner?.id) &&
+    (folderData?.vault?.type === 'PERSONAL' || owner?.role === 'SUPER_ADMIN');
+  const isPersonalOwner =
+    folderData?.vault?.type === 'PERSONAL' && owner?.id === user?.id;
   const currentUserDirectPerm = (folderData?.permissions || []).find(
     (p) => p.userId === user?.id || p.user?.id === user?.id
   );
   const canManage =
-    ['SUPER_ADMIN', 'ADMIN'].includes(user?.role) ||
-    isCurrentUserOwner ||
+    user?.role === 'SUPER_ADMIN' ||
+    isPersonalOwner ||
     currentUserDirectPerm?.accessLevel === 'ADMINISTRATOR';
 
   const membersList = useMemo(() => {
@@ -70,8 +74,8 @@ export default function MobileFolderMembersSheet({
     const list = [];
     const seenIds = new Set();
 
-    // 1. Owner
-    if (owner?.id) {
+    // 1. Implicit Owner / Super Admin
+    if (ownerHasImplicitAdmin && owner?.id) {
       list.push({
         id: owner.id,
         user: owner,
@@ -81,6 +85,19 @@ export default function MobileFolderMembersSheet({
       });
       seenIds.add(owner.id);
     }
+
+    (folderData.workspaceAdmins || []).forEach((adminUser) => {
+      if (adminUser?.id && !seenIds.has(adminUser.id)) {
+        list.push({
+          id: adminUser.id,
+          user: adminUser,
+          type: 'OWNER',
+          accessLevel: 'ADMINISTRATOR',
+          canRevoke: false,
+        });
+        seenIds.add(adminUser.id);
+      }
+    });
 
     // 2. Direct permissions
     (folderData.permissions || []).forEach((p) => {
@@ -92,7 +109,7 @@ export default function MobileFolderMembersSheet({
           user: u,
           type: 'DIRECT',
           accessLevel: p.accessLevel || 'READ_ONLY',
-          canRevoke: canManage && u.id !== user?.id && u.id !== owner?.id,
+          canRevoke: canManage && u.id !== user?.id,
         });
         seenIds.add(u.id);
       }

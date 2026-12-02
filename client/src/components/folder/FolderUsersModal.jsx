@@ -59,10 +59,11 @@ function FolderUsersModal({ open, onClose, folderId, folderName, onSaved }) {
     (dm) => dm.user?.id === user?.id
   );
 
-  const isCurrentUserOwner = owner?.id === user?.id;
+  const isPersonalOwner =
+    activeFolder?.vault?.type === 'PERSONAL' && owner?.id === user?.id;
 
   const currentUserAccess = (() => {
-    if (['SUPER_ADMIN', 'ADMIN'].includes(user?.role) || isCurrentUserOwner) return 'ADMINISTRATOR';
+    if (user?.role === 'SUPER_ADMIN' || isPersonalOwner) return 'ADMINISTRATOR';
     const RANK = { READ_ONLY: 0, READ_WRITE: 1, FULL_ACCESS: 2, ADMINISTRATOR: 3 };
     const getRank = (lvl) => RANK[lvl] ?? -1;
     const direct = currentUserPermission?.accessLevel || null;
@@ -74,7 +75,7 @@ function FolderUsersModal({ open, onClose, folderId, folderName, onSaved }) {
   })();
 
   const canManageMembers =
-    ['SUPER_ADMIN', 'ADMIN'].includes(user?.role) || currentUserAccess === 'ADMINISTRATOR';
+    user?.role === 'SUPER_ADMIN' || currentUserAccess === 'ADMINISTRATOR';
 
   useEffect(() => {
     if (!open || !folderId) return;
@@ -93,14 +94,17 @@ function FolderUsersModal({ open, onClose, folderId, folderName, onSaved }) {
 
         const currentPermissions = folder?.permissions || [];
         const folderOwner = folder?.vault?.owner || null;
+        const ownerHasImplicitAdmin =
+          Boolean(folderOwner?.id) &&
+          (folder?.vault?.type === 'PERSONAL' || folderOwner?.role === 'SUPER_ADMIN');
         const deptMembers = folder?.departmentMembers || [];
         const workspaceAdmins = folder?.workspaceAdmins || [];
 
-        // Build list of workspace admins who are not the owner
+        // Build list of workspace Super Admins not already shown as owner/permission
         const adminMembers = workspaceAdmins
           .filter(
             (admin) =>
-              admin.id !== folderOwner?.id &&
+              (!ownerHasImplicitAdmin || admin.id !== folderOwner?.id) &&
               !currentPermissions.some(
                 (p) => p.userId === admin.id || p.user?.id === admin.id
               )
@@ -115,7 +119,7 @@ function FolderUsersModal({ open, onClose, folderId, folderName, onSaved }) {
           }));
 
         const finalMembers = [
-          ...(folderOwner
+          ...(ownerHasImplicitAdmin
             ? [
                 {
                   id: `owner-${folderOwner.id}`,
@@ -130,18 +134,19 @@ function FolderUsersModal({ open, onClose, folderId, folderName, onSaved }) {
           ...currentPermissions
             .filter(
               (item) =>
-                item.userId !== folderOwner?.id &&
-                item.user?.id !== folderOwner?.id &&
+                (!ownerHasImplicitAdmin ||
+                  (item.userId !== folderOwner?.id &&
+                    item.user?.id !== folderOwner?.id)) &&
                 !adminMembers.some((a) => a.userId === (item.userId || item.user?.id))
             )
             .map((item) => {
-              const isAdmin = workspaceAdmins.some((a) => a.id === (item.userId || item.user?.id));
-              return isAdmin ? { ...item, isAdminRole: true } : item;
+              const isSuperAdmin = workspaceAdmins.some((a) => a.id === (item.userId || item.user?.id));
+              return isSuperAdmin ? { ...item, isAdminRole: true } : item;
             }),
           ...deptMembers
             .filter(
               (dm) =>
-                dm.user?.id !== folderOwner?.id &&
+                (!ownerHasImplicitAdmin || dm.user?.id !== folderOwner?.id) &&
                 !adminMembers.some((a) => a.userId === dm.user?.id) &&
                 !currentPermissions.some(
                   (p) => p.userId === dm.user?.id || p.user?.id === dm.user?.id

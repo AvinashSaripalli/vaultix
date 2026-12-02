@@ -28,6 +28,15 @@ const isAdminUser = async (userId) => {
   return ['SUPER_ADMIN', 'ADMIN'].includes(user?.role);
 };
 
+const isSuperAdminUser = async (userId) => {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { role: true },
+  });
+
+  return user?.role === 'SUPER_ADMIN';
+};
+
 const getUserDepartmentIds = async (userId) => {
   const memberships = await prisma.departmentMember.findMany({
     where: { userId },
@@ -96,12 +105,8 @@ const getFolderAccess = async (folderId, userId) => {
     return folder.vault.ownerId === userId ? 'ADMINISTRATOR' : null;
   }
 
-  const admin = await isAdminUser(userId);
-  if (admin) return 'ADMINISTRATOR';
-
-  if (folder.vault.ownerId === userId) {
-    return 'ADMINISTRATOR';
-  }
+  const superAdmin = await isSuperAdminUser(userId);
+  if (superAdmin) return 'ADMINISTRATOR';
 
   const permission = folder.permissions.find((item) => item.userId === userId);
 
@@ -127,12 +132,8 @@ const getVaultAccess = async (vaultId, userId) => {
     return vault.ownerId === userId ? 'ADMINISTRATOR' : null;
   }
 
-  const admin = await isAdminUser(userId);
-  if (admin) return 'ADMINISTRATOR';
-
-  if (vault.ownerId === userId) {
-    return 'ADMINISTRATOR';
-  }
+  const superAdmin = await isSuperAdminUser(userId);
+  if (superAdmin) return 'ADMINISTRATOR';
 
   const permission = vault.permissions.find((item) => item.userId === userId);
 
@@ -165,19 +166,19 @@ const getFolderAuthorizedUserIds = async (folderId) => {
       return [...userIds];
     }
 
-    const userIds = new Set([folder.vault.ownerId]);
+    const userIds = new Set();
 
     for (const perm of folder.permissions) {
       if (perm.userId && perm.accessLevel !== 'FORBIDDEN') userIds.add(perm.userId);
     }
 
-    const admins = await prisma.user.findMany({
-      where: { role: { in: ['SUPER_ADMIN', 'ADMIN'] } },
+    const superAdmins = await prisma.user.findMany({
+      where: { role: 'SUPER_ADMIN', isActive: true },
       select: { id: true },
     });
 
-    for (const admin of admins) {
-      userIds.add(admin.id);
+    for (const superAdmin of superAdmins) {
+      userIds.add(superAdmin.id);
     }
 
     return [...userIds];
@@ -317,6 +318,7 @@ const getVaultType = async (vaultId) => {
 module.exports = {
   LEVEL_RANK,
   isAdminUser,
+  isSuperAdminUser,
   getUserDepartmentIds,
   getDepartmentIdsWithAncestors,
   getVaultAccess,

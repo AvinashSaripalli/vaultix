@@ -1788,11 +1788,11 @@ const verifyEmail = async (req, res) => {
 const getSyncStatus = async (req, res) => {
   try {
     const userId = req.user.id;
-    const isAdmin = ['ADMIN', 'SUPER_ADMIN'].includes(req.user.role);
+    const isSuperAdmin = req.user.role === 'SUPER_ADMIN';
 
     const entryWhere = {
       deletedAt: null,
-      OR: isAdmin
+      OR: isSuperAdmin
         ? [
             { createdById: userId },
             { vault: { type: { not: 'PERSONAL' } } },

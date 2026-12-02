@@ -3,6 +3,7 @@ const {
   getFolderAccess,
   getPasswordItemAccess,
   isAdminUser,
+  isSuperAdminUser,
   getFolderAuthorizedUserIds,
   getVaultAccess,
   getUserDepartmentIds,
@@ -55,7 +56,7 @@ const notifyCollaboratorsOnPasswordChange = async ({
         select: { name: true, type: true, ownerId: true },
       }),
       prisma.user.findMany({
-        where: { role: { in: ['SUPER_ADMIN', 'ADMIN'] }, isActive: true },
+        where: { role: 'SUPER_ADMIN', isActive: true },
         select: { id: true },
       }),
     ]);
@@ -63,7 +64,6 @@ const notifyCollaboratorsOnPasswordChange = async ({
     if (!vault || vault.type === 'PERSONAL') return;
 
     const recipientIds = new Set();
-    if (vault.ownerId) recipientIds.add(vault.ownerId);
     for (const admin of admins) {
       if (admin.id) recipientIds.add(admin.id);
     }
@@ -532,15 +532,15 @@ const importPasswordsFromExcel = async (req, res) => {
 
 const getPasswordsByVault = async (req, res) => {
   try {
-    const admin = await isAdminUser(req.user.id);
+    const superAdmin = await isSuperAdminUser(req.user.id);
     const policy = await getEffectiveOrganizationPolicy();
     const restrictReadOnly = policy?.restrictReadOnlyToAutofill !== false;
 
     let passwords;
     const folderAccessMap = new Map();
-    let resolvedVaultAccess = admin ? 'ADMINISTRATOR' : null;
+    let resolvedVaultAccess = superAdmin ? 'ADMINISTRATOR' : null;
 
-    if (admin) {
+    if (superAdmin) {
       passwords = await prisma.passwordEntry.findMany({
         where: {
           vaultId: req.params.vaultId,
@@ -1405,10 +1405,10 @@ const getTrash = async (req, res) => {
       return res.json([]);
     }
 
-    const admin = await isAdminUser(req.user.id);
+    const superAdmin = await isSuperAdminUser(req.user.id);
     const vaultAccess = await getVaultAccess(vaultId, req.user.id);
     const hasVaultLevelAccess =
-      admin || (vaultAccess && ['ADMINISTRATOR', 'FULL_ACCESS'].includes(vaultAccess));
+      superAdmin || (vaultAccess && ['ADMINISTRATOR', 'FULL_ACCESS'].includes(vaultAccess));
 
     if (hasVaultLevelAccess) {
       const trash = await prisma.passwordEntry.findMany({

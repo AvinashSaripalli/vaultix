@@ -120,7 +120,7 @@ function VaultPage() {
   const { user, token, sessionMasterPassword, sessionRsaPrivateKey, sessionRsaPublicKey } =
     useSelector((state) => state.auth);
 
-  const isAdminUser = ['SUPER_ADMIN', 'ADMIN'].includes(user?.role);
+  const isAdminUser = user?.role === 'SUPER_ADMIN';
 
   const {
     selectedVault,

@@ -45,7 +45,7 @@ function VaultSidebar() {
     (dm) => dm.user?.id === user?.id
   );
   const selectedFolderAccess = (() => {
-    if (['SUPER_ADMIN', 'ADMIN'].includes(user?.role)) return 'ADMINISTRATOR';
+    if (user?.role === 'SUPER_ADMIN') return 'ADMINISTRATOR';
     const direct = selectedFolderPermission?.accessLevel || null;
     const dept = selectedFolderDeptMember?.accessLevel || null;
 
@@ -63,10 +63,10 @@ function VaultSidebar() {
     return getRank(direct) >= getRank(dept) ? direct : dept;
   })();
 
-  const canCreateFolder = ['SUPER_ADMIN', 'ADMIN'].includes(user?.role);
+  const canCreateFolder = user?.role === 'SUPER_ADMIN';
 
   const canDeleteFolder =
-    ['SUPER_ADMIN', 'ADMIN'].includes(user?.role) || selectedFolderAccess === 'ADMINISTRATOR';
+    user?.role === 'SUPER_ADMIN' || selectedFolderAccess === 'ADMINISTRATOR';
 
   const [confirmDelete, setConfirmDelete] = useState(false);
 

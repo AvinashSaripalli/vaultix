@@ -30,9 +30,9 @@ function ShareFolderModal({ open, onClose, folderId, vaultId }) {
 
         const response = await api.get('/users/shareable');
 
-        // All active users in the workspace except current logged-in user
+        // Active non-Super-Admin users (Super Admins already have implicit access to every folder)
         const allActiveUsers = (response.data || []).filter(
-          (item) => item.id !== user?.id
+          (item) => item.id !== user?.id && item.role !== 'SUPER_ADMIN'
         );
 
         setUsers(allActiveUsers);
@@ -72,8 +72,13 @@ function ShareFolderModal({ open, onClose, folderId, vaultId }) {
           .map((dm) => dm.user?.id || dm.userId)
           .filter((id) => id && !blocked.includes(id));
 
-        // 3. Vault owner (always has access)
-        const ownerIds = ownerId ? [ownerId] : [];
+        // 3. Vault owner (only when Super Admin or Personal Vault)
+        const ownerIds =
+          ownerId &&
+          (folderData?.vault?.type === 'PERSONAL' ||
+            folderData?.vault?.owner?.role === 'SUPER_ADMIN')
+            ? [ownerId]
+            : [];
 
         const allActiveMemberIds = [
           ...new Set([...directActiveIds, ...deptActiveIds, ...ownerIds]),
@@ -190,7 +195,7 @@ function ShareFolderModal({ open, onClose, folderId, vaultId }) {
               </option>
               {eligibleUsers.map((item) => (
                 <option key={item.id} value={item.email}>
-                  {item.fullName} ({item.email})
+                  {item.fullName} ({item.email}){item.role === 'ADMIN' ? ' — Admin' : ''}
                 </option>
               ))}
             </select>

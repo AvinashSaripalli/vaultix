@@ -54,7 +54,7 @@ export default function MobileShareSheet({
   const [updatingShareId, setUpdatingShareId] = useState(null);
 
   const canManage = Boolean(
-    ['SUPER_ADMIN', 'ADMIN'].includes(currentUser?.role) ||
+    currentUser?.role === 'SUPER_ADMIN' ||
       item?.createdById === currentUser?.id ||
       item?.vault?.ownerId === currentUser?.id ||
       ['ADMINISTRATOR', 'FULL_ACCESS'].includes(item?.effectiveAccess) ||

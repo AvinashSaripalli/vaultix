@@ -2,6 +2,7 @@ const prisma = require('../config/prisma');
 const createNotification = require('../utils/createNotification');
 const {
   isAdminUser,
+  isSuperAdminUser,
   getFolderAccess,
   getFolderAuthorizedUserIds,
   getFolderDepartmentMembers,
@@ -24,11 +25,11 @@ const ALLOWED_ACCESS_LEVELS = [
 
 const createFolder = async (req, res) => {
   try {
-    const admin = await isAdminUser(req.user.id);
+    const superAdmin = await isSuperAdminUser(req.user.id);
 
-    if (!admin) {
+    if (!superAdmin) {
       return res.status(403).json({
-        message: 'Only administrator can create folders',
+        message: 'Only Super Administrators can create folders in the company vault',
       });
     }
 
@@ -291,11 +292,11 @@ const getFoldersByVault = async (req, res) => {
       },
     });
 
-    const admin = await isAdminUser(req.user.id);
+    const superAdmin = await isSuperAdminUser(req.user.id);
 
     let folders;
 
-    if (admin) {
+    if (superAdmin) {
       folders = await prisma.folder.findMany({
         where: {
           vaultId: req.params.vaultId,
@@ -309,6 +310,7 @@ const getFoldersByVault = async (req, res) => {
                   id: true,
                   fullName: true,
                   email: true,
+                  role: true,
                 },
               },
             },
@@ -343,6 +345,7 @@ const getFoldersByVault = async (req, res) => {
                   id: true,
                   fullName: true,
                   email: true,
+                  role: true,
                 },
               },
             },
@@ -390,7 +393,7 @@ const getFoldersByVault = async (req, res) => {
 
     const workspaceAdmins = await prisma.user.findMany({
       where: {
-        role: { in: ['SUPER_ADMIN', 'ADMIN'] },
+        role: 'SUPER_ADMIN',
         isActive: true,
       },
       select: {
@@ -431,6 +434,7 @@ const getFolderById = async (req, res) => {
                 id: true,
                 fullName: true,
                 email: true,
+                role: true,
               },
             },
           },
@@ -476,7 +480,7 @@ const getFolderById = async (req, res) => {
 
     const workspaceAdmins = await prisma.user.findMany({
       where: {
-        role: { in: ['SUPER_ADMIN', 'ADMIN'] },
+        role: 'SUPER_ADMIN',
         isActive: true,
       },
       select: {
@@ -744,14 +748,15 @@ const blockFolderUser = async (req, res) => {
 
     const folder = await prisma.folder.findUnique({
       where: { id: folderId },
-      select: { blockedUserIds: true, vault: { select: { ownerId: true } } },
+      select: { blockedUserIds: true, vault: { select: { ownerId: true, type: true } } },
     });
 
     if (!folder) {
       return res.status(404).json({ message: 'Folder not found' });
     }
 
-    if (folder.vault.ownerId === userId) {
+    const targetIsSuperAdmin = await isSuperAdminUser(userId);
+    if (targetIsSuperAdmin || (folder.vault?.type === 'PERSONAL' && folder.vault.ownerId === userId)) {
       return res.status(400).json({ message: 'The Super Admin cannot be removed from the folder' });
     }
 
@@ -1077,10 +1082,10 @@ const getFolderTrash = async (req, res) => {
       return res.json([]);
     }
 
-    const admin = await isAdminUser(req.user.id);
+    const superAdmin = await isSuperAdminUser(req.user.id);
     const vaultAccess = await getVaultAccess(vaultId, req.user.id);
     const hasVaultLevelAccess =
-      admin || (vaultAccess && ['ADMINISTRATOR', 'FULL_ACCESS'].includes(vaultAccess));
+      superAdmin || (vaultAccess && ['ADMINISTRATOR', 'FULL_ACCESS'].includes(vaultAccess));
 
     if (hasVaultLevelAccess) {
       const trash = await prisma.folder.findMany({

@@ -269,12 +269,12 @@ export default function UserAccessModal({
               </div>
             </div>
 
-            {/* Admin Notice Callout */}
-            {['SUPER_ADMIN', 'ADMIN'].includes(targetUser.role) && (
+            {/* Super Admin Notice Callout */}
+            {targetUser.role === 'SUPER_ADMIN' && (
               <div className="mt-4 p-3 rounded-2xl bg-purple-50/70 border border-purple-200/80 dark:bg-purple-950/30 dark:border-purple-900/60 flex items-center gap-2.5 text-xs text-purple-900 dark:text-purple-200">
                 <Crown className="text-purple-600 dark:text-purple-400 shrink-0" size={16} />
                 <span>
-                  <strong>Administrator:</strong> This user has full administrative privileges over all {allFolders.length} company folders across the workspace.
+                  <strong>Super Admin:</strong> This user has full administrative privileges over all {allFolders.length} company folders across the workspace.
                 </span>
               </div>
             )}

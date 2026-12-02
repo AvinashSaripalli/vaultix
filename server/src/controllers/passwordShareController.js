@@ -1,7 +1,7 @@
 const prisma = require('../config/prisma');
 const generateId = require('../utils/generateId');
 const createNotification = require('../utils/createNotification');
-const { getPasswordItemAccess, isAdminUser } = require('../utils/permissions');
+const { getPasswordItemAccess, isSuperAdminUser } = require('../utils/permissions');
 const { getEffectiveOrganizationPolicy } = require('../utils/organizationPolicy');
 
 const VALID_ITEM_SHARE_LEVELS = ['READ_ONLY', 'READ_WRITE', 'FULL_ACCESS'];
@@ -30,12 +30,12 @@ const validateItemShareAccessLevel = (password, accessLevel) => {
 };
 
 const canManagePasswordShares = async (password, user) => {
-  const isAdmin = ['SUPER_ADMIN', 'ADMIN'].includes(user.role);
-  const isOwner =
-    password.createdById === user.id ||
-    password.vault?.ownerId === user.id;
+  const isSuperAdmin = user.role === 'SUPER_ADMIN';
+  const isPersonalOwner =
+    password.vault?.type === 'PERSONAL' && password.vault?.ownerId === user.id;
+  const isOwner = password.createdById === user.id || isPersonalOwner;
 
-  if (isAdmin || isOwner) return true;
+  if (isSuperAdmin || isOwner) return true;
 
   const access = await getPasswordItemAccess(password, user.id);
   return ['ADMINISTRATOR', 'FULL_ACCESS'].includes(access);
@@ -197,7 +197,7 @@ const sharePassword = async (req, res) => {
 
 const getSharedWithMe = async (req, res) => {
   try {
-    const [currentUser, keyPair, sharedPasswords, admin, policy] = await Promise.all([
+    const [currentUser, keyPair, sharedPasswords, superAdmin, policy] = await Promise.all([
       prisma.user.findUnique({
         where: { id: req.user.id },
         select: { encryptionSalt: true },
@@ -250,7 +250,7 @@ const getSharedWithMe = async (req, res) => {
           createdAt: 'desc',
         },
       }),
-      isAdminUser(req.user.id),
+      isSuperAdminUser(req.user.id),
       getEffectiveOrganizationPolicy(),
     ]);
 
@@ -265,7 +265,7 @@ const getSharedWithMe = async (req, res) => {
           : share.accessLevel || 'READ_ONLY';
 
         let canViewSecrets = true;
-        if (!admin && restrictReadOnly) {
+        if (!superAdmin && restrictReadOnly) {
           const hasWritableAccess = [
             'ADMINISTRATOR',
             'FULL_ACCESS',
@@ -328,10 +328,10 @@ const removePasswordShare = async (req, res) => {
     }
 
     const isSelfLeave = req.user.id === share.sharedWithId;
-    const isAdmin = ['SUPER_ADMIN', 'ADMIN'].includes(req.user.role);
+    const isSuperAdmin = req.user.role === 'SUPER_ADMIN';
     const canRemove =
       isSelfLeave ||
-      isAdmin ||
+      isSuperAdmin ||
       share.sharedById === req.user.id ||
       (await canManagePasswordShares(share.password, req.user));
 
@@ -409,21 +409,12 @@ const getPasswordShares = async (req, res) => {
       return res.status(400).json({ message: levelError });
     }
 
-    const isAdmin = ['SUPER_ADMIN', 'ADMIN'].includes(req.user.role);
-    const isOwner =
-      password.createdById === req.user.id ||
-      password.vault?.ownerId === req.user.id;
-
-    let canView = isAdmin || isOwner;
+    const canView = await canManagePasswordShares(password, req.user);
     if (!canView) {
       const access = await getPasswordItemAccess(password, req.user.id);
-      if (['ADMINISTRATOR', 'FULL_ACCESS', 'READ_WRITE'].includes(access)) {
-        canView = true;
+      if (!['ADMINISTRATOR', 'FULL_ACCESS', 'READ_WRITE'].includes(access)) {
+        return res.status(403).json({ message: 'Access denied' });
       }
-    }
-
-    if (!canView) {
-      return res.status(403).json({ message: 'Access denied' });
     }
 
     const shares = await prisma.passwordShare.findMany({

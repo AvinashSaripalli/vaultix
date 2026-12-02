@@ -28,6 +28,7 @@ const getShareableUsers = async (req, res) => {
         id: true,
         fullName: true,
         email: true,
+        role: true,
       },
       orderBy: {
         fullName: 'asc',
@@ -628,7 +629,7 @@ const getUserAccessSummary = async (req, res) => {
       orderBy: { name: 'asc' },
     });
 
-    const isTargetAdmin = ['SUPER_ADMIN', 'ADMIN'].includes(targetUser.role);
+    const isTargetSuperAdmin = isSuperAdminRole(targetUser.role);
 
     const folderAccessList = [];
 
@@ -640,14 +641,14 @@ const getUserAccessSummary = async (req, res) => {
         const blockedUsers = Array.isArray(folder.blockedUserIds) ? folder.blockedUserIds : [];
         const isBlocked = blockedUsers.includes(targetUserId);
 
-        // Determine Effective Access and Source purely from Admin / Owner / Direct Grants
+        // Determine Effective Access and Source purely from Super Admin / Personal Vault Owner / Direct Grants
         let effectiveAccess = null;
         let accessSource = 'NONE'; // 'ROLE_ADMIN' | 'VAULT_OWNER' | 'DIRECT' | 'DIRECT_FORBIDDEN' | 'BLOCKED' | 'NONE'
 
-        if (isTargetAdmin) {
+        if (isTargetSuperAdmin) {
           effectiveAccess = 'ADMINISTRATOR';
           accessSource = 'ROLE_ADMIN';
-        } else if (isVaultOwner) {
+        } else if (vault.type === 'PERSONAL' && isVaultOwner) {
           effectiveAccess = 'ADMINISTRATOR';
           accessSource = 'VAULT_OWNER';
         } else if (directPerm) {
@@ -685,8 +686,8 @@ const getUserAccessSummary = async (req, res) => {
           deptAccessLevel: null,
           viaDepartments: [],
           isBlocked,
-          isVaultOwner,
-          isRoleAdmin: isTargetAdmin,
+          isVaultOwner: vault.type === 'PERSONAL' ? isVaultOwner : false,
+          isRoleAdmin: isTargetSuperAdmin,
         });
       }
     }

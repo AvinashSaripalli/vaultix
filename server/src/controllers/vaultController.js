@@ -106,7 +106,7 @@ const getVaults = async (req, res) => {
 
     let vaults;
 
-    if (['SUPER_ADMIN', 'ADMIN'].includes(req.user.role)) {
+    if (req.user.role === 'SUPER_ADMIN') {
       vaults = await prisma.vault.findMany({
   where: {
     type: {
@@ -226,7 +226,7 @@ const getVaults = async (req, res) => {
 
         const workspaceAdmins = await prisma.user.findMany({
           where: {
-            role: { in: ['SUPER_ADMIN', 'ADMIN'] },
+            role: 'SUPER_ADMIN',
             isActive: true,
           },
           select: {
@@ -297,7 +297,7 @@ const getVaultBySlug = async (req, res) => {
 
     let vault;
 
-    if (['SUPER_ADMIN', 'ADMIN'].includes(req.user.role)) {
+    if (req.user.role === 'SUPER_ADMIN') {
       vault = await prisma.vault.findUnique({
         where: { slug: req.params.slug },
         include: {
@@ -444,7 +444,7 @@ const getVaultBySlug = async (req, res) => {
     if (vault.folders?.length) {
       const workspaceAdmins = await prisma.user.findMany({
         where: {
-          role: { in: ['SUPER_ADMIN', 'ADMIN'] },
+          role: 'SUPER_ADMIN',
           isActive: true,
         },
         select: {

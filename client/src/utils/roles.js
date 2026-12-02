@@ -38,7 +38,7 @@ export const ROLE_DEFINITIONS = {
     title: 'Administrator',
     tagline: 'Team & vault manager',
     description:
-      'Can invite and manage team members, create company vaults, manage folders & departments, and review security audits. Cannot access private personal vaults.',
+      'Can invite and manage team members, departments, and audits. Accesses company folders only when explicitly shared by a Super Admin or folder manager.',
     color: 'indigo',
   },
   USER: {

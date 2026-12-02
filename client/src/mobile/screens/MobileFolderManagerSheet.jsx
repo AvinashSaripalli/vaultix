@@ -19,8 +19,10 @@ export default function MobileFolderManagerSheet({
   onSelectFolder,
 }) {
   const dispatch = useDispatch();
+  const { user } = useSelector((state) => state.auth);
   const { folders = [], selectedVault: reduxSelectedVault, passwords: reduxPasswords = [] } = useSelector((state) => state.vault);
   const { passwords: myVaultPasswords = [] } = useSelector((state) => state.myVault);
+  const canCreateFolderHere = isPersonalVault || user?.role === 'SUPER_ADMIN';
 
   const [newFolderName, setNewFolderName] = useState('');
   const [error, setError] = useState('');
@@ -186,28 +188,30 @@ export default function MobileFolderManagerSheet({
             </div>
           )}
 
-          {/* Quick Create Folder Input */}
-          <form onSubmit={handleCreateFolder} className="flex gap-2">
-            <div className="relative flex-1">
-              <Folder size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
-              <input
-                type="text"
-                value={newFolderName}
-                onChange={(e) => setNewFolderName(e.target.value)}
-                placeholder={`New ${isPersonalVault ? 'personal' : 'company'} folder name...`}
-                required
-                className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs sm:text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 outline-none focus:border-indigo-500 transition"
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={creating || !newFolderName.trim()}
-              className="px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold shadow-md shadow-indigo-600/30 flex items-center gap-1.5 disabled:opacity-50 active:scale-95 transition shrink-0"
-            >
-              {creating ? <RefreshCw size={14} className="animate-spin" /> : <Plus size={14} />}
-              <span>Add</span>
-            </button>
-          </form>
+          {/* Quick Create Folder Input (Super Admin only for Company Vault) */}
+          {canCreateFolderHere && (
+            <form onSubmit={handleCreateFolder} className="flex gap-2">
+              <div className="relative flex-1">
+                <Folder size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
+                <input
+                  type="text"
+                  value={newFolderName}
+                  onChange={(e) => setNewFolderName(e.target.value)}
+                  placeholder={`New ${isPersonalVault ? 'personal' : 'company'} folder name...`}
+                  required
+                  className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs sm:text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 outline-none focus:border-indigo-500 transition"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={creating || !newFolderName.trim()}
+                className="px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold shadow-md shadow-indigo-600/30 flex items-center gap-1.5 disabled:opacity-50 active:scale-95 transition shrink-0"
+              >
+                {creating ? <RefreshCw size={14} className="animate-spin" /> : <Plus size={14} />}
+                <span>Add</span>
+              </button>
+            </form>
+          )}
 
           {/* Folders List */}
           <div className="space-y-2 pt-2">
@@ -217,12 +221,25 @@ export default function MobileFolderManagerSheet({
 
             {effectiveFolders.length === 0 ? (
               <div className="py-8 text-center text-slate-400 text-xs">
-                No folders created yet. Create one above to organize credentials.
+                {canCreateFolderHere
+                  ? 'No folders created yet. Create one above to organize credentials.'
+                  : 'No folders have been shared with you yet.'}
               </div>
             ) : (
               effectiveFolders.map((f) => {
                 const itemCount = effectivePasswords.filter((p) => p.folderId === f.id).length;
                 const isEditing = editingFolderId === f.id;
+                const directPerm = (f.permissions || []).find(
+                  (p) => p.userId === user?.id || p.user?.id === user?.id
+                )?.accessLevel;
+                const deptPerm = (f.departmentMembers || []).find(
+                  (dm) => dm.user?.id === user?.id
+                )?.accessLevel;
+                const canManageThisFolder =
+                  isPersonalVault ||
+                  user?.role === 'SUPER_ADMIN' ||
+                  directPerm === 'ADMINISTRATOR' ||
+                  (directPerm !== 'FORBIDDEN' && deptPerm === 'ADMINISTRATOR');
 
                 return (
                   <div
@@ -276,21 +293,23 @@ export default function MobileFolderManagerSheet({
                         ) : (
                           <>
                             {/* Rename Folder */}
-                            <button
-                              type="button"
-                              onClick={() => {
-                                hapticLight();
-                                setEditingFolderId(f.id);
-                                setEditingName(f.name);
-                              }}
-                              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-                              title="Rename folder"
-                            >
-                              <Pencil size={13} />
-                            </button>
+                            {canManageThisFolder && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  hapticLight();
+                                  setEditingFolderId(f.id);
+                                  setEditingName(f.name);
+                                }}
+                                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                                title="Rename folder"
+                              >
+                                <Pencil size={13} />
+                              </button>
+                            )}
 
                             {/* Company Vault Exclusive: Members & Share */}
-                            {!isPersonalVault && (
+                            {!isPersonalVault && canManageThisFolder && (
                               <>
                                 <button
                                   type="button"
@@ -319,15 +338,17 @@ export default function MobileFolderManagerSheet({
                             )}
 
                             {/* Delete Folder */}
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteFolder(f)}
-                              disabled={deletingId === f.id}
-                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition"
-                              title="Delete folder"
-                            >
-                              {deletingId === f.id ? <RefreshCw size={13} className="animate-spin" /> : <Trash2 size={13} />}
-                            </button>
+                            {canManageThisFolder && (
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteFolder(f)}
+                                disabled={deletingId === f.id}
+                                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition"
+                                title="Delete folder"
+                              >
+                                {deletingId === f.id ? <RefreshCw size={13} className="animate-spin" /> : <Trash2 size={13} />}
+                              </button>
+                            )}
                           </>
                         )}
                       </div>

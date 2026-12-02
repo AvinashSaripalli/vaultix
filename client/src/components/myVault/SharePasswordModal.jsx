@@ -73,7 +73,7 @@ function SharePasswordModal({
   const canManage =
     canManageAccess ??
     Boolean(
-      ['SUPER_ADMIN', 'ADMIN'].includes(currentUser?.role) ||
+      currentUser?.role === 'SUPER_ADMIN' ||
         password?.createdById === currentUser?.id ||
         password?.vault?.ownerId === currentUser?.id ||
         ['ADMINISTRATOR', 'FULL_ACCESS'].includes(password?.effectiveAccess) ||

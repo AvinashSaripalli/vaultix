@@ -417,7 +417,7 @@ function Sidebar() {
                         </Link>
 
                         <div className="flex items-center gap-1 ml-1 shrink-0">
-                          {vaultActive && isAdmin(user) && (
+                          {vaultActive && isSuperAdmin(user) && (
                             <button
                               type="button"
                               onClick={() => dispatch(openAddFolderModal())}
@@ -536,7 +536,7 @@ function Sidebar() {
                                 const directAccess = folderPermission?.accessLevel || null;
                                 const isDirectForbidden = directAccess === 'FORBIDDEN';
                                 const isBlocked = Array.isArray(folder?.blockedUserIds) && folder.blockedUserIds.includes(user?.id);
-                                const isForbidden = !isAdmin(user) && (isDirectForbidden || (isBlocked && !directAccess) || (deptAccess === 'FORBIDDEN' && !directAccess));
+                                const isForbidden = !isSuperAdmin(user) && (isDirectForbidden || (isBlocked && !directAccess) || (deptAccess === 'FORBIDDEN' && !directAccess));
 
                                 const bestAccess = (() => {
                                   if (isForbidden) return 'FORBIDDEN';
@@ -546,10 +546,10 @@ function Sidebar() {
                                   const getRank = (lvl) => ({ READ_ONLY: 0, READ_WRITE: 1, FULL_ACCESS: 2, ADMINISTRATOR: 3 }[lvl] ?? -1);
                                   return getRank(directAccess) >= getRank(deptAccess) ? directAccess : deptAccess;
                                 })();
-                                const folderAccess = isAdmin(user)
+                                const folderAccess = isSuperAdmin(user)
                                   ? 'ADMINISTRATOR'
                                   : bestAccess;
-                                const canManageFolder = !isForbidden && (isAdmin(user) || folderAccess === 'ADMINISTRATOR');
+                                const canManageFolder = !isForbidden && (isSuperAdmin(user) || folderAccess === 'ADMINISTRATOR');
 
                                 return (
                                   <div
