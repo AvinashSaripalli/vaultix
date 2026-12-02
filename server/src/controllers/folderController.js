@@ -12,6 +12,7 @@ const {
 } = require('../utils/permissions');
 const { getEffectiveOrganizationPolicy } = require('../utils/organizationPolicy');
 const generateId = require('../utils/generateId');
+const { sortFoldersAsc } = require('../utils/sortFolders');
 
 const ALLOWED_ACCESS_LEVELS = [
   'READ_ONLY',
@@ -411,7 +412,7 @@ const getFoldersByVault = async (req, res) => {
       })
     );
 
-    res.json(result);
+    res.json(sortFoldersAsc(result));
   } catch (error) {
     console.error('Get folders by vault error:', error);
     res.status(500).json({ message: 'Server error' });

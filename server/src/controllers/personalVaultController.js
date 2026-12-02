@@ -4,6 +4,7 @@ const { VALID_ITEM_TYPES, validateItemFields, validateLoginForType } = require('
 const { getFolderAccess } = require('../utils/permissions');
 const { getEffectiveOrganizationPolicy } = require('../utils/organizationPolicy');
 const { computeChangeSummary, archivePasswordRevision } = require('../utils/revisionHelper');
+const { sortFoldersAsc } = require('../utils/sortFolders');
 
 const toClientPassword = (pw, userId) => {
   if (!pw) return pw;
@@ -86,6 +87,10 @@ const getOrCreateMyVault = async (req, res) => {
 
         return newVault;
       });
+    }
+
+    if (vault && vault.folders) {
+      vault.folders = sortFoldersAsc(vault.folders);
     }
 
     if (vault && vault.passwords) {
@@ -188,7 +193,7 @@ const getMyVaultFolders = async (req, res) => {
       },
     });
 
-    res.json(folders);
+    res.json(sortFoldersAsc(folders));
   } catch (error) {
     console.error('Get my vault folders error:', error);
     res.status(500).json({ message: 'Server error' });

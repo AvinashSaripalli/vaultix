@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Edit2, Folder, FolderOpen, Layers, MoreHorizontal, Trash2, History } from 'lucide-react';
+import { sortFoldersAsc } from '../../utils/sortFolders';
 
 function MyVaultSidebar({
   folders,
@@ -67,7 +68,7 @@ function MyVaultSidebar({
           <span>All Items</span>
         </button>
 
-        {folders.map((folder) => {
+        {sortFoldersAsc(folders).map((folder) => {
           const isSelected = !trashOpen && selectedFolderId === folder.id;
           return (
             <div

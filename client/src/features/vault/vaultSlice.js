@@ -1,5 +1,6 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import api from '../../services/api';
+import { sortFoldersAsc } from '../../utils/sortFolders';
 
 export const fetchVaults = createAsyncThunk(
   'vault/fetchVaults',
@@ -496,7 +497,9 @@ const vaultSlice = createSlice({
       })
       .addCase(fetchVaults.fulfilled, (state, action) => {
         state.vaultsLoading = false;
-        state.vaults = action.payload;
+        state.vaults = (action.payload || []).map((v) =>
+          Array.isArray(v?.folders) ? { ...v, folders: sortFoldersAsc(v.folders) } : v
+        );
       })
       .addCase(fetchVaults.rejected, (state, action) => {
         state.vaultsLoading = false;
@@ -509,7 +512,9 @@ const vaultSlice = createSlice({
       })
       .addCase(fetchVaultBySlug.fulfilled, (state, action) => {
         state.vaultsLoading = false;
-        state.selectedVault = action.payload;
+        state.selectedVault = action.payload?.folders
+          ? { ...action.payload, folders: sortFoldersAsc(action.payload.folders) }
+          : action.payload;
         state.folderPage = 1;
       })
       .addCase(fetchVaultBySlug.rejected, (state, action) => {
@@ -549,7 +554,7 @@ const vaultSlice = createSlice({
       })
       .addCase(fetchFoldersByVault.fulfilled, (state, action) => {
         state.foldersLoading = false;
-        state.folders = action.payload;
+        state.folders = sortFoldersAsc(action.payload);
 
         if (
           state.selectedFolderId &&
@@ -569,7 +574,7 @@ const vaultSlice = createSlice({
       })
       .addCase(createFolder.fulfilled, (state, action) => {
         state.actionLoading = false;
-        state.folders.push(action.payload);
+        state.folders = sortFoldersAsc([...state.folders, action.payload]);
         state.isAddFolderModalOpen = false;
       })
       .addCase(createFolder.rejected, (state, action) => {
@@ -711,12 +716,13 @@ const vaultSlice = createSlice({
       })
       .addCase(shareFolderAccess.fulfilled, (state, action) => {
         state.actionLoading = false;
-        state.folders = action.payload.folders;
+        const sortedFolders = sortFoldersAsc(action.payload.folders);
+        state.folders = sortedFolders;
 
         if (state.selectedVault) {
           state.selectedVault = {
             ...state.selectedVault,
-            folders: action.payload.folders,
+            folders: sortedFolders,
           };
         }
       })

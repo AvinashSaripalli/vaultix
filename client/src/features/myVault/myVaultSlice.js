@@ -1,6 +1,7 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import api from '../../services/api';
 import { sharePasswordToUser } from '../sharedPasswords/sharedPasswordsSlice';
+import { sortFoldersAsc } from '../../utils/sortFolders';
 
 export const fetchMyVault = createAsyncThunk(
   'myVault/fetchMyVault',
@@ -262,8 +263,9 @@ const myVaultSlice = createSlice({
 
       .addCase(fetchMyVault.fulfilled, (state, action) => {
         state.loading = false;
-        state.vault = action.payload;
-        state.folders = action.payload.folders || [];
+        const sortedFolders = sortFoldersAsc(action.payload.folders || []);
+        state.vault = { ...action.payload, folders: sortedFolders };
+        state.folders = sortedFolders;
         state.passwords = action.payload.passwords || [];
       })
 
@@ -279,7 +281,7 @@ const myVaultSlice = createSlice({
 
       .addCase(createMyVaultFolder.fulfilled, (state, action) => {
         state.actionLoading = false;
-        state.folders.push(action.payload);
+        state.folders = sortFoldersAsc([...state.folders, action.payload]);
       })
 
       .addCase(createMyVaultFolder.rejected, (state, action) => {
@@ -295,8 +297,10 @@ const myVaultSlice = createSlice({
       .addCase(updateMyVaultFolder.fulfilled, (state, action) => {
         state.actionLoading = false;
 
-        state.folders = state.folders.map((folder) =>
-          folder.id === action.payload.id ? action.payload : folder
+        state.folders = sortFoldersAsc(
+          state.folders.map((folder) =>
+            folder.id === action.payload.id ? action.payload : folder
+          )
         );
       })
 

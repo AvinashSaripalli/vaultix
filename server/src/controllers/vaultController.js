@@ -8,6 +8,7 @@ const {
   getFolderDepartmentMembers,
 } = require('../utils/permissions');
 const { revokeWrappedKeysForUser } = require('../utils/wrappedKeys');
+const { sortFoldersAsc } = require('../utils/sortFolders');
 
 const ALLOWED_VAULT_ACCESS_LEVELS = ['READ_ONLY', 'READ_WRITE', 'FULL_ACCESS', 'ADMINISTRATOR'];
 
@@ -258,6 +259,12 @@ const getVaults = async (req, res) => {
       }
     }
 
+    for (const vault of vaults) {
+      if (Array.isArray(vault?.folders)) {
+        vault.folders = sortFoldersAsc(vault.folders);
+      }
+    }
+
     res.json(vaults);
   } catch (error) {
     console.error('Get vaults error:', error);
@@ -430,6 +437,10 @@ const getVaultBySlug = async (req, res) => {
       return res.status(404).json({ message: 'Vault not found' });
     }
 
+    if (Array.isArray(vault.folders)) {
+      vault.folders = sortFoldersAsc(vault.folders);
+    }
+
     if (vault.folders?.length) {
       const workspaceAdmins = await prisma.user.findMany({
         where: {
@@ -504,6 +515,10 @@ const shareVault = async (req, res) => {
 
     if (!vault) {
       return res.status(404).json({ message: 'Vault not found' });
+    }
+
+    if (Array.isArray(vault.folders)) {
+      vault.folders = sortFoldersAsc(vault.folders);
     }
 
     if (vault.type === 'PERSONAL') {
@@ -599,6 +614,10 @@ const unshareVault = async (req, res) => {
       return res.status(404).json({ message: 'Vault not found' });
     }
 
+    if (Array.isArray(vault.folders)) {
+      vault.folders = sortFoldersAsc(vault.folders);
+    }
+
     const access = await getVaultAccess(vaultId, req.user.id);
     if (access !== 'ADMINISTRATOR') {
       return res.status(403).json({ message: 'Access denied' });
@@ -658,6 +677,10 @@ const getVaultPolicy = async (req, res) => {
       return res.status(404).json({ message: 'Vault not found' });
     }
 
+    if (Array.isArray(vault.folders)) {
+      vault.folders = sortFoldersAsc(vault.folders);
+    }
+
     res.json({
       minStrengthScore: vault.minStrengthScore ?? null,
       maxAgeDays: vault.maxAgeDays ?? null,
@@ -678,6 +701,10 @@ const setVaultPolicy = async (req, res) => {
     const vault = await prisma.vault.findUnique({ where: { id } });
     if (!vault) {
       return res.status(404).json({ message: 'Vault not found' });
+    }
+
+    if (Array.isArray(vault.folders)) {
+      vault.folders = sortFoldersAsc(vault.folders);
     }
     if (vault.type === 'PERSONAL') {
       return res.status(400).json({ message: 'Policies cannot be set on personal vaults' });

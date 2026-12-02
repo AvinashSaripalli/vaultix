@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { useDispatch, useSelector } from 'react-redux';
 import { logoutUser } from '../../features/auth/authSlice';
+import { sortFoldersAsc } from '../../utils/sortFolders';
 import useLockVault from '../../hooks/useLockVault';
 import { useLayout } from '../../context/LayoutContext';
 import api from '../../services/api';
@@ -515,9 +516,10 @@ function Sidebar() {
                         )}
                         {(() => {
                           const query = folderSearch.toLowerCase().trim();
+                          const sortedFolders = sortFoldersAsc(folders);
                           const displayedFolders = query
-                            ? folders.filter((f) => f.name?.toLowerCase().includes(query))
-                            : folders;
+                            ? sortedFolders.filter((f) => f.name?.toLowerCase().includes(query))
+                            : sortedFolders;
 
                           return (
                             <>
