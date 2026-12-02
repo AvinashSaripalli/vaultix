@@ -2,15 +2,15 @@ import { useEffect, useMemo, useState } from 'react';
 import { X } from 'lucide-react';
 import { useDispatch, useSelector } from 'react-redux';
 import api from '../../services/api';
-import { shareFolderAccess } from '../../features/vault/vaultSlice';
-import { unwrapItemKey, wrapItemKey } from '../../utils/crypto';
+import { shareFolderAccess, fetchPasswordsByVault } from '../../features/vault/vaultSlice';
+import { wrapFolderItemsForUser } from '../../utils/keyWrapping';
 import ModalPortal, { ModalBackdrop } from '../common/ModalPortal';
 import { showToast } from '../../utils/toast';
 
 function ShareFolderModal({ open, onClose, folderId, vaultId }) {
   const dispatch = useDispatch();
-  const { user } = useSelector((state) => state.auth);
-  const { sessionRsaPrivateKey, sessionRsaPublicKey } = useSelector((state) => state.auth);
+  const authState = useSelector((state) => state.auth);
+  const { user } = authState;
   const { actionLoading } = useSelector((state) => state.vault);
 
   const [users, setUsers] = useState([]);
@@ -127,55 +127,25 @@ function ShareFolderModal({ open, onClose, folderId, vaultId }) {
 
     if (shareFolderAccess.fulfilled.match(result)) {
       if (accessLevel !== 'FORBIDDEN') {
-        await wrapKeysForNewUser(userEmail);
+        const wrapResult = await wrapFolderItemsForUser({
+          folderId,
+          vaultId,
+          recipientEmail: userEmail,
+          authState,
+          dispatch,
+        });
+        dispatch(fetchPasswordsByVault(vaultId));
+        if (wrapResult.warningMessage) {
+          showToast(wrapResult.warningMessage, 'warning', 6500);
+        } else {
+          showToast('Folder shared successfully');
+        }
+      } else {
+        showToast('Folder access updated');
       }
-      showToast('Folder shared successfully');
       handleClose();
     } else {
       setError(result.payload || 'Failed to share folder');
-    }
-  };
-
-  const wrapKeysForNewUser = async (recipientEmail) => {
-    try {
-      if (!sessionRsaPrivateKey || !sessionRsaPublicKey) return;
-
-      const recipientRes = await api.get(`/users/by-email/${recipientEmail}`);
-      const recipient = recipientRes.data;
-      if (!recipient?.id) return;
-
-      const recipientKeyRes = await api.get(`/keypair/${recipient.id}/public`);
-      const recipientPublicKey = recipientKeyRes.data?.publicKey;
-      if (!recipientPublicKey) return;
-
-      const passwordsRes = await api.get(`/passwords/vault/${vaultId}`);
-      const folderPasswords = (passwordsRes.data || []).filter(
-        (pw) => pw.folderId === folderId
-      );
-
-      const wrappedUpdates = [];
-      for (const pw of folderPasswords) {
-        if (!pw.myWrappedKey) continue;
-
-        try {
-          const aesKeyJwk = await unwrapItemKey(pw.myWrappedKey, sessionRsaPrivateKey);
-          const newWrappedKey = await wrapItemKey(aesKeyJwk, recipientPublicKey);
-          wrappedUpdates.push({
-            id: pw.id,
-            wrappedKeys: { [recipient.id]: newWrappedKey },
-          });
-        } catch {
-          // skip items that fail to re-wrap
-        }
-      }
-
-      if (wrappedUpdates.length > 0) {
-        await api.post('/passwords/batch-wrap', {
-          wrappedPasswords: wrappedUpdates,
-        });
-      }
-    } catch {
-      // best-effort key wrapping
     }
   };
 

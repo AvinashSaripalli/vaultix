@@ -59,6 +59,7 @@ import {
   isEncryptedFormat,
 } from '../utils/crypto';
 import { persistEncryptedSession } from '../utils/secureSession';
+import { syncMissingVaultKeys } from '../utils/keyWrapping';
 import { secureCopyText } from '../utils/clipboard';
 import { hapticSuccess, hapticMedium, hapticLight } from '../utils/haptics';
 import api from '../services/api';
@@ -224,6 +225,31 @@ export default function MobileRoot() {
       }
     }
   }, [vaults, isMasterVerified, dispatch]);
+
+  // Background catch-up sync for missing team folder item keys on company vaults
+  useEffect(() => {
+    if (
+      !isAuthenticated ||
+      !isMasterVerified ||
+      !companyVault?.id ||
+      companyVault.type === 'PERSONAL'
+    ) return;
+
+    let cancelled = false;
+    syncMissingVaultKeys({
+      vaultId: companyVault.id,
+      authState: { user, token, sessionMasterPassword, sessionRsaPrivateKey },
+      dispatch,
+    }).then(({ syncedCount }) => {
+      if (!cancelled && syncedCount > 0) {
+        dispatch(fetchPasswordsByVault(companyVault.id));
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated, isMasterVerified, companyVault?.id, companyVault?.type, passwords.length, user, token, sessionMasterPassword, sessionRsaPrivateKey, dispatch]);
 
   // Handle switching vaults (Personal vs Company Vaults)
   const handleSelectVault = (vaultOrType) => {

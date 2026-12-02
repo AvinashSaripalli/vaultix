@@ -1680,7 +1680,7 @@ const getItemsNeedingWrapping = async (req, res) => {
     }
 
     const passwords = await prisma.passwordEntry.findMany({
-      where: { vaultId },
+      where: { vaultId, deletedAt: null },
       select: {
         id: true,
         name: true,
@@ -1690,9 +1690,20 @@ const getItemsNeedingWrapping = async (req, res) => {
     });
 
     const recipientsCache = {};
+    const folderWritableCache = {};
     const result = [];
 
     for (const pw of passwords) {
+      if (!pw.folderId) continue;
+
+      if (!(pw.folderId in folderWritableCache)) {
+        const folderAccess = await getFolderAccess(pw.folderId, userId);
+        folderWritableCache[pw.folderId] =
+          !!folderAccess &&
+          ['ADMINISTRATOR', 'READ_WRITE', 'FULL_ACCESS'].includes(folderAccess);
+      }
+      if (!folderWritableCache[pw.folderId]) continue;
+
       const allWrappedKeys = pw.wrappedKeys || {};
       const myWrappedKey = allWrappedKeys[userId];
 
@@ -1700,11 +1711,11 @@ const getItemsNeedingWrapping = async (req, res) => {
       // ones who can re-wrap for missing recipients).
       if (!myWrappedKey) continue;
 
-      if (pw.folderId && !recipientsCache[pw.folderId]) {
+      if (!recipientsCache[pw.folderId]) {
         recipientsCache[pw.folderId] = await getFolderAuthorizedUserIds(pw.folderId);
       }
 
-      const recipientIds = pw.folderId ? recipientsCache[pw.folderId] : [];
+      const recipientIds = recipientsCache[pw.folderId] || [];
       const missingUserIds = recipientIds.filter((uid) => !allWrappedKeys[uid]);
 
       if (missingUserIds.length > 0) {

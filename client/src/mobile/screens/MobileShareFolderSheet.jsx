@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Share2, X, RefreshCw, Check, Users, ShieldCheck, Eye, PencilLine, Crown, Search } from 'lucide-react';
 import api from '../../services/api';
-import { shareFolderAccess } from '../../features/vault/vaultSlice';
-import { unwrapItemKey, wrapItemKey } from '../../utils/crypto';
+import { shareFolderAccess, fetchPasswordsByVault } from '../../features/vault/vaultSlice';
+import { wrapFolderItemsForUser } from '../../utils/keyWrapping';
 import { hapticMedium, hapticSuccess, hapticLight } from '../../utils/haptics';
 
 const ACCESS_LEVELS = [
@@ -21,7 +21,8 @@ export default function MobileShareFolderSheet({
   onSuccess,
 }) {
   const dispatch = useDispatch();
-  const { user, sessionRsaPrivateKey, sessionRsaPublicKey } = useSelector((state) => state.auth);
+  const authState = useSelector((state) => state.auth);
+  const { user } = authState;
 
   const [users, setUsers] = useState([]);
   const [selectedUserEmail, setSelectedUserEmail] = useState('');
@@ -119,12 +120,23 @@ export default function MobileShareFolderSheet({
       );
 
       if (shareFolderAccess.fulfilled.match(result)) {
+        let feedbackMsg = 'Folder shared successfully';
         // Zero-Knowledge re-wrapping of folder credentials
         if (accessLevel !== 'FORBIDDEN') {
-          await wrapKeysForNewUser(selectedUserEmail, targetVaultId);
+          const wrapResult = await wrapFolderItemsForUser({
+            folderId: folder.id,
+            vaultId: targetVaultId,
+            recipientEmail: selectedUserEmail,
+            authState,
+            dispatch,
+          });
+          if (targetVaultId) dispatch(fetchPasswordsByVault(targetVaultId));
+          if (wrapResult.warningMessage) {
+            feedbackMsg = wrapResult.warningMessage;
+          }
         }
         hapticSuccess();
-        onSuccess?.();
+        onSuccess?.(feedbackMsg);
         onClose();
       } else {
         throw new Error(result.payload || 'Failed to share folder');
@@ -133,46 +145,6 @@ export default function MobileShareFolderSheet({
       setError(err?.message || 'Could not share folder');
     } finally {
       setSubmitting(false);
-    }
-  };
-
-  const wrapKeysForNewUser = async (recipientEmail, targetVaultId) => {
-    try {
-      if (!sessionRsaPrivateKey || !sessionRsaPublicKey) return;
-
-      const recipientRes = await api.get(`/users/by-email/${recipientEmail}`);
-      const recipient = recipientRes.data;
-      if (!recipient?.id) return;
-
-      const recipientKeyRes = await api.get(`/keypair/${recipient.id}/public`);
-      const recipientPublicKey = recipientKeyRes.data?.publicKey;
-      if (!recipientPublicKey) return;
-
-      const passwordsRes = await api.get(`/passwords/vault/${targetVaultId}`);
-      const folderPasswords = (passwordsRes.data || []).filter(
-        (pw) => pw.folderId === folder.id
-      );
-
-      const wrappedUpdates = [];
-      for (const pw of folderPasswords) {
-        if (!pw.myWrappedKey) continue;
-        try {
-          const aesKeyJwk = await unwrapItemKey(pw.myWrappedKey, sessionRsaPrivateKey);
-          const newWrappedKey = await wrapItemKey(aesKeyJwk, recipientPublicKey);
-          wrappedUpdates.push({
-            id: pw.id,
-            wrappedKeys: { [recipient.id]: newWrappedKey },
-          });
-        } catch {
-          // ignore individual wrap errors
-        }
-      }
-
-      if (wrappedUpdates.length > 0) {
-        await api.post('/passwords/batch-wrap', { wrappedPasswords: wrappedUpdates });
-      }
-    } catch (err) {
-      console.warn('Folder key re-wrapping error:', err);
     }
   };
 

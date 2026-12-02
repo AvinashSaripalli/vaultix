@@ -17,7 +17,7 @@ import FolderMembersSummary from '../../components/folder/FolderMembersSummary';
 import FolderUsersModal from '../../components/folder/FolderUsersModal';
 import ConfirmModal from '../../components/common/ConfirmModal';
 import { safeDecryptText, unwrapItemKey, decryptTextWithAesKey, decryptPrivateKey, encryptTextWithAesKey, encryptValueWithAesKey, generateItemAesKey, encryptFieldsWithAesKey, wrapItemKey, isEncryptedFormat } from '../../utils/crypto';
-import { getWrapRecipients, wrapItemKeysForUsers, clearKeyWrappingCaches } from '../../utils/keyWrapping';
+import { getWrapRecipients, wrapItemKeysForUsers, syncMissingVaultKeys, ensureRsaSessionKeys } from '../../utils/keyWrapping';
 import { ITEM_TYPES, serializeCustomFields, CUSTOM_FIELDS_KEY } from '../../utils/itemTypes';
 
 const TYPE_MAP = Object.fromEntries(ITEM_TYPES.map((item) => [item.value, true]));
@@ -117,9 +117,8 @@ function VaultPage() {
     };
   }, [menuOpen]);
 
-  const { user, token, sessionMasterPassword, sessionRsaPrivateKey, sessionRsaPublicKey } = useSelector(
-    (state) => state.auth
-  );
+  const { user, token, sessionMasterPassword, sessionRsaPrivateKey, sessionRsaPublicKey } =
+    useSelector((state) => state.auth);
 
   const isAdminUser = ['SUPER_ADMIN', 'ADMIN'].includes(user?.role);
 
@@ -277,119 +276,120 @@ function VaultPage() {
     return unsubscribe;
   }, [dispatch, selectedVault?.id, canViewTrash]);
 
-  const healedItemIdsRef = useRef(new Set());
+  const legacyMigratedIdsRef = useRef(new Set());
   const isHealingRef = useRef(false);
 
   useEffect(() => {
     if (
       !selectedVault?.id ||
-      !sessionRsaPrivateKey ||
-      !sessionRsaPublicKey ||
+      selectedVault.type === 'PERSONAL' ||
+      !token ||
       isHealingRef.current
     ) return;
-
-    const unhealedItems = passwords.filter((p) => !healedItemIdsRef.current.has(p.id));
-    if (unhealedItems.length === 0) return;
-
-    const itemsMissingMyKey = unhealedItems.filter(
-      (p) => !p.myWrappedKey && p.encryptedPassword
-    );
-    const itemsWithMyKey = unhealedItems.filter((p) => p.myWrappedKey);
-
-    if (itemsWithMyKey.length === 0 && itemsMissingMyKey.length === 0) return;
 
     let cancelled = false;
     isHealingRef.current = true;
 
     const heal = async () => {
       try {
-        const updates = [];
+        let totalSynced = 0;
 
-        // 1) Self-heal: I hold the item key — wrap it for any authorized user
-        //    who is missing an entry (admins, department members, later-added members).
-        for (const item of itemsWithMyKey) {
-          if (cancelled) return;
-          healedItemIdsRef.current.add(item.id);
+        const currentAuth = {
+          user,
+          token,
+          sessionMasterPassword,
+          sessionRsaPrivateKey,
+          sessionRsaPublicKey,
+        };
 
-          try {
-            const recipientIds = await getWrapRecipients(item.folderId, user?.id);
-            const have = new Set(item.wrappedUserIds || [user?.id]);
-            const missing = recipientIds.filter((uid) => !have.has(uid));
+        // 1) Catch-up sync via server /items-needing-wrap: wraps any item keys
+        //    missing for newly added folder members, late keypair setups, or admins.
+        const { syncedCount } = await syncMissingVaultKeys({
+          vaultId: selectedVault.id,
+          authState: currentAuth,
+          dispatch,
+        });
+        totalSynced += syncedCount;
 
-            if (missing.length === 0) continue;
+        // 2) Legacy migration: items missing myWrappedKey that decrypt with my
+        //    session master password (created under the older scheme).
+        const itemsMissingMyKey = passwords.filter(
+          (p) =>
+            !p.myWrappedKey &&
+            p.encryptedPassword &&
+            !legacyMigratedIdsRef.current.has(p.id)
+        );
 
-            const aesKeyJwk = await unwrapItemKey(item.myWrappedKey, sessionRsaPrivateKey);
-            const additions = await wrapItemKeysForUsers(aesKeyJwk, missing);
+        if (!cancelled && itemsMissingMyKey.length > 0 && sessionMasterPassword) {
+          const { rsaPrivateKey, rsaPublicKey } = await ensureRsaSessionKeys({
+            authState: currentAuth,
+            dispatch,
+          });
 
-            if (Object.keys(additions).length > 0) {
-              updates.push({ id: item.id, wrappedKeys: additions });
+          if (rsaPrivateKey && rsaPublicKey) {
+            const legacyUpdates = [];
+            for (const item of itemsMissingMyKey) {
+              if (cancelled) break;
+
+              try {
+                const plainPassword = await safeDecryptText(
+                  item.encryptedPassword, sessionMasterPassword, user?.encryptionSalt
+                );
+
+                if (!plainPassword || isEncryptedFormat(plainPassword)) {
+                  legacyMigratedIdsRef.current.add(item.id);
+                  continue;
+                }
+
+                const { encryptedData: reEncrypted, aesKeyJwk } = await encryptTextWithAesKey(plainPassword);
+
+                let reEncryptedNote = undefined;
+                if (item.encryptedNote) {
+                  const plainNote = await safeDecryptText(
+                    item.encryptedNote, sessionMasterPassword, user?.encryptionSalt
+                  );
+                  if (plainNote && !isEncryptedFormat(plainNote)) {
+                    const { encryptedData } = await encryptTextWithAesKey(plainNote);
+                    reEncryptedNote = encryptedData;
+                  }
+                }
+
+                const recipientIds = await getWrapRecipients(item.folderId, user?.id);
+                const wrappedKeys = await wrapItemKeysForUsers(aesKeyJwk, recipientIds);
+
+                legacyUpdates.push({
+                  id: item.id,
+                  encryptedPassword: reEncrypted,
+                  ...(reEncryptedNote !== undefined && { encryptedNote: reEncryptedNote }),
+                  wrappedKeys,
+                });
+              } catch {
+                // skip items not encrypted with this user's master password
+                legacyMigratedIdsRef.current.add(item.id);
+              }
+
+              await new Promise((resolve) => setTimeout(resolve, 80));
             }
-          } catch {
-            // skip items that fail to re-wrap
-          }
 
-          // Yield main thread so UI stays 100% smooth
-          await new Promise((resolve) => setTimeout(resolve, 60));
-        }
-
-        // 2) Legacy migration: no wrapped key for me — try master-password
-        //    decryption (works when I created the item under the old scheme),
-        //    re-encrypt with a fresh AES key and wrap for all recipients.
-        for (const item of itemsMissingMyKey) {
-          if (cancelled || !sessionMasterPassword) break;
-          healedItemIdsRef.current.add(item.id);
-
-          try {
-            const plainPassword = await safeDecryptText(
-              item.encryptedPassword, sessionMasterPassword, user?.encryptionSalt
-            );
-
-            if (!plainPassword || (isEncryptedFormat(plainPassword))) {
-              continue;
-            }
-
-            const { encryptedData: reEncrypted, aesKeyJwk } = await encryptTextWithAesKey(plainPassword);
-
-            let reEncryptedNote = undefined;
-            if (item.encryptedNote) {
-              const plainNote = await safeDecryptText(
-                item.encryptedNote, sessionMasterPassword, user?.encryptionSalt
-              );
-              if (plainNote && !isEncryptedFormat(plainNote)) {
-                const { encryptedData } = await encryptTextWithAesKey(plainNote);
-                reEncryptedNote = encryptedData;
+            if (!cancelled && legacyUpdates.length > 0) {
+              try {
+                await api.post('/passwords/batch-wrap', {
+                  wrappedPasswords: legacyUpdates,
+                }, {
+                  headers: { Authorization: `Bearer ${token}` },
+                });
+                legacyUpdates.forEach((u) => legacyMigratedIdsRef.current.add(u.id));
+                totalSynced += legacyUpdates.length;
+              } catch {
+                // best-effort; do not mark legacyMigratedIdsRef if request failed
               }
             }
-
-            const recipientIds = await getWrapRecipients(item.folderId, user?.id);
-            const wrappedKeys = await wrapItemKeysForUsers(aesKeyJwk, recipientIds);
-
-            updates.push({
-              id: item.id,
-              encryptedPassword: reEncrypted,
-              ...(reEncryptedNote !== undefined && { encryptedNote: reEncryptedNote }),
-              wrappedKeys,
-            });
-          } catch {
-            // skip
           }
-
-          // Yield main thread so PBKDF2 doesn't block interactions
-          await new Promise((resolve) => setTimeout(resolve, 80));
         }
 
-        if (cancelled || updates.length === 0) return;
-
-        try {
-          await api.post('/passwords/batch-wrap', {
-            wrappedPasswords: updates,
-          }, {
-            headers: { Authorization: `Bearer ${token}` },
-          });
-          showToast(`Synchronized encryption keys for ${updates.length} items with team`, 'success');
+        if (!cancelled && totalSynced > 0) {
+          showToast(`Synchronized encryption keys for ${totalSynced} item(s) with team`, 'success');
           dispatch(fetchPasswordsByVault(selectedVault.id));
-        } catch {
-          // best-effort
         }
       } finally {
         isHealingRef.current = false;
@@ -400,9 +400,8 @@ function VaultPage() {
 
     return () => {
       cancelled = true;
-      isHealingRef.current = false;
     };
-  }, [passwords, selectedVault?.id, sessionRsaPrivateKey, sessionRsaPublicKey, sessionMasterPassword, user, token]);
+  }, [passwords, selectedVault?.id, selectedVault?.type, sessionRsaPrivateKey, sessionRsaPublicKey, sessionMasterPassword, user, token, dispatch]);
 
   const folderPasswords = useMemo(() => {
     if (!selectedFolder?.id) return [];
