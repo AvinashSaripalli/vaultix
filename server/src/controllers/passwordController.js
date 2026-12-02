@@ -648,7 +648,7 @@ const getPasswordsByVault = async (req, res) => {
 
     const userId = req.user.id;
     const result = passwords.map((pw) => {
-      if (admin) {
+      if (superAdmin) {
         return toClientPassword(pw, userId, true, 'ADMINISTRATOR');
       }
       const effectiveAccess = pw.folderId
@@ -1735,8 +1735,22 @@ const getItemsNeedingWrapping = async (req, res) => {
       return res.status(400).json({ message: 'Personal vaults do not support key wrapping' });
     }
 
-    const access = await getVaultAccess(vaultId, userId);
-    if (!access) {
+    const vaultAccess = await getVaultAccess(vaultId, userId);
+    let hasVaultOrFolderAccess = Boolean(vaultAccess);
+    if (!hasVaultOrFolderAccess) {
+      const candidateFolders = await prisma.folder.findMany({
+        where: { vaultId, deletedAt: null },
+        select: { id: true },
+      });
+      for (const f of candidateFolders) {
+        const fAccess = await getFolderAccess(f.id, userId);
+        if (fAccess) {
+          hasVaultOrFolderAccess = true;
+          break;
+        }
+      }
+    }
+    if (!hasVaultOrFolderAccess) {
       return res.status(403).json({ message: 'Access denied' });
     }
 
