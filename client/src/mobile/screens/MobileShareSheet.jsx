@@ -20,11 +20,16 @@ import {
 } from '../../features/sharedPasswords/sharedPasswordsSlice';
 import { hapticMedium, hapticSuccess, hapticLight } from '../../utils/haptics';
 import ItemServiceIcon from '../../components/common/ItemServiceIcon';
-import { SHARE_ACCESS_LEVELS, getShareAccessMeta } from '../../utils/shareAccessLevels';
+import {
+  getShareAccessMeta,
+  getShareAccessOptions,
+  isPersonalVaultItem,
+} from '../../utils/shareAccessLevels';
 
 export default function MobileShareSheet({
   isOpen,
   item,
+  isPersonalVault,
   onClose,
   onSuccess,
   onShareMutated,
@@ -32,6 +37,8 @@ export default function MobileShareSheet({
   const dispatch = useDispatch();
   const { user: currentUser } = useSelector((state) => state.auth);
   const { sharing, shareError } = useSelector((state) => state.sharedPasswords);
+  const isPersonal = isPersonalVault ?? isPersonalVaultItem(item);
+  const accessOptions = getShareAccessOptions(isPersonal);
 
   const [users, setUsers] = useState([]);
   const [selectedUserId, setSelectedUserId] = useState('');
@@ -178,7 +185,7 @@ export default function MobileShareSheet({
         );
         const userName = share.sharedWith?.fullName || share.sharedWith?.email || 'User';
         onSuccess?.(
-          `Updated ${userName}'s access to ${getShareAccessMeta(nextAccessLevel).shortLabel}`
+          `Updated ${userName}'s access to ${getShareAccessMeta(nextAccessLevel, { isPersonal }).shortLabel}`
         );
         if (onShareMutated) onShareMutated();
       } else {
@@ -343,8 +350,8 @@ export default function MobileShareSheet({
               <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-1 block">
                 Access Level
               </span>
-              <div className="grid grid-cols-3 gap-1.5">
-                {SHARE_ACCESS_LEVELS.map((opt) => {
+              <div className={`grid gap-1.5 ${isPersonal ? 'grid-cols-2' : 'grid-cols-3'}`}>
+                {accessOptions.map((opt) => {
                   const selected = accessLevel === opt.value;
                   return (
                     <button
@@ -366,7 +373,7 @@ export default function MobileShareSheet({
                 })}
               </div>
               <p className="text-[10px] text-slate-500 dark:text-slate-400 px-1">
-                {getShareAccessMeta(accessLevel).description}
+                {getShareAccessMeta(accessLevel, { isPersonal }).description}
               </p>
             </div>
 
@@ -417,8 +424,10 @@ export default function MobileShareSheet({
                     .toUpperCase();
                   const isRevoking = revokingShareId === share.id;
                   const isUpdating = updatingShareId === share.id;
-                  const shareAccess = share.accessLevel || 'READ_ONLY';
-                  const accessMeta = getShareAccessMeta(shareAccess);
+                  const rawAccess = share.accessLevel || 'READ_ONLY';
+                  const shareAccess =
+                    isPersonal && rawAccess === 'FULL_ACCESS' ? 'READ_WRITE' : rawAccess;
+                  const accessMeta = getShareAccessMeta(shareAccess, { isPersonal });
 
                   return (
                     <div
@@ -448,7 +457,7 @@ export default function MobileShareSheet({
                             aria-label={`Change access level for ${targetUser?.fullName || 'user'}`}
                             className={`text-[10px] font-semibold px-2 py-1 rounded-lg border outline-none cursor-pointer disabled:opacity-60 ${accessMeta.badgeClass}`}
                           >
-                            {SHARE_ACCESS_LEVELS.map((opt) => (
+                            {accessOptions.map((opt) => (
                               <option
                                 key={opt.value}
                                 value={opt.value}

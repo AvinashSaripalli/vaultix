@@ -2,13 +2,25 @@ import { useEffect, useState } from 'react';
 import { Trash2, X } from 'lucide-react';
 import api from '../../services/api';
 import ModalPortal, { ModalBackdrop } from '../common/ModalPortal';
-import { SHARE_ACCESS_LEVELS, getShareAccessMeta } from '../../utils/shareAccessLevels';
+import {
+  getShareAccessMeta,
+  getShareAccessOptions,
+  isPersonalVaultItem,
+} from '../../utils/shareAccessLevels';
 import { showToast } from '../../utils/toast';
 
-function ManagePasswordSharesModal({ open, password, onClose, onRemoveShare }) {
+function ManagePasswordSharesModal({
+  open,
+  password,
+  isPersonalVault,
+  onClose,
+  onRemoveShare,
+}) {
   const [shares, setShares] = useState([]);
   const [loading, setLoading] = useState(false);
   const [updatingShareId, setUpdatingShareId] = useState(null);
+  const isPersonal = isPersonalVault ?? isPersonalVaultItem(password);
+  const accessOptions = getShareAccessOptions(isPersonal);
 
   useEffect(() => {
     if (!open || !password?.id) return;
@@ -57,7 +69,7 @@ function ManagePasswordSharesModal({ open, password, onClose, onRemoveShare }) {
         )
       );
       showToast(
-        `Updated access to ${getShareAccessMeta(accessLevel).shortLabel}`,
+        `Updated access to ${getShareAccessMeta(accessLevel, { isPersonal }).shortLabel}`,
         'success'
       );
     } catch (err) {
@@ -97,8 +109,10 @@ function ManagePasswordSharesModal({ open, password, onClose, onRemoveShare }) {
         ) : (
           <div className="space-y-3">
             {shares.map((share) => {
-              const shareAccess = share.accessLevel || 'READ_ONLY';
-              const meta = getShareAccessMeta(shareAccess);
+              const rawAccess = share.accessLevel || 'READ_ONLY';
+              const shareAccess =
+                isPersonal && rawAccess === 'FULL_ACCESS' ? 'READ_WRITE' : rawAccess;
+              const meta = getShareAccessMeta(shareAccess, { isPersonal });
               return (
                 <div
                   key={share.id}
@@ -121,7 +135,7 @@ function ManagePasswordSharesModal({ open, password, onClose, onRemoveShare }) {
                       aria-label={`Change access level for ${share.sharedWith?.fullName || 'user'}`}
                       className={`text-xs font-semibold px-2.5 py-1.5 rounded-lg border outline-none cursor-pointer disabled:opacity-60 ${meta.badgeClass}`}
                     >
-                      {SHARE_ACCESS_LEVELS.map((opt) => (
+                      {accessOptions.map((opt) => (
                         <option
                           key={opt.value}
                           value={opt.value}

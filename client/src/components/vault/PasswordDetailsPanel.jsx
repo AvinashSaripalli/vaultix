@@ -1598,6 +1598,7 @@ function PasswordDetailsPanel({ onShareVault, onAddLogin, onBackToList }) {
         <SharePasswordModal
           open={shareModalOpen}
           password={selectedPasswordForShare}
+          isPersonalVault={false}
           loading={sharingLoading}
           error={shareError}
           onClose={() => {

@@ -74,7 +74,7 @@ export default function SharedItemDetailsPanel({
     passwordEntry.effectiveAccess ||
     item.accessLevel ||
     (isAutofillOnly ? 'READ_ONLY' : 'READ_WRITE');
-  const accessMeta = getShareAccessMeta(effectiveAccess);
+  const accessMeta = getShareAccessMeta(effectiveAccess, { isPersonal: !isCompany });
   const canEdit = canEditWithAccess(effectiveAccess) && isCompany && Boolean(onEditItem);
 
   const formatDate = (dateStr) => {

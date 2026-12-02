@@ -538,6 +538,7 @@ function MyVaultPage() {
         <SharePasswordModal
           open={shareModalOpen}
           password={selectedPassword}
+          isPersonalVault={true}
           loading={sharing}
           error={shareError}
           onClose={() => {
@@ -551,6 +552,7 @@ function MyVaultPage() {
         <ManagePasswordSharesModal
           open={manageSharesOpen}
           password={selectedPassword}
+          isPersonalVault={true}
           onClose={() => {
             setManageSharesOpen(false);
             setSelectedPassword(null);

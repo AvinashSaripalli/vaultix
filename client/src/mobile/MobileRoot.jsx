@@ -795,6 +795,7 @@ export default function MobileRoot() {
       <MobileShareSheet
         isOpen={isShareOpen}
         item={sharingItem}
+        isPersonalVault={activeVaultType === 'PERSONAL'}
         onClose={() => {
           setIsShareOpen(false);
           setSharingItem(null);

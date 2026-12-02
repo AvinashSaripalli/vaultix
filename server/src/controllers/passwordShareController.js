@@ -5,10 +5,28 @@ const { getPasswordItemAccess, isAdminUser } = require('../utils/permissions');
 const { getEffectiveOrganizationPolicy } = require('../utils/organizationPolicy');
 
 const VALID_ITEM_SHARE_LEVELS = ['READ_ONLY', 'READ_WRITE', 'FULL_ACCESS'];
+const PERSONAL_VALID_SHARE_LEVELS = ['READ_ONLY', 'READ_WRITE'];
 const ACCESS_LEVEL_LABELS = {
   READ_ONLY: 'Read Only (Autofill Only)',
   READ_WRITE: 'Read & Write (Can Edit)',
   FULL_ACCESS: 'Full Access',
+};
+
+const getShareAccessLabel = (accessLevel, vaultType) => {
+  if (vaultType === 'PERSONAL' && accessLevel === 'READ_WRITE') {
+    return 'View & Copy';
+  }
+  return ACCESS_LEVEL_LABELS[accessLevel] || accessLevel;
+};
+
+const validateItemShareAccessLevel = (password, accessLevel) => {
+  if (!VALID_ITEM_SHARE_LEVELS.includes(accessLevel)) {
+    return 'Invalid access level. Allowed values: READ_ONLY, READ_WRITE, FULL_ACCESS';
+  }
+  if (password?.vault?.type === 'PERSONAL' && !PERSONAL_VALID_SHARE_LEVELS.includes(accessLevel)) {
+    return 'Personal Vault shares only support READ_ONLY or READ_WRITE (View & Copy)';
+  }
+  return null;
 };
 
 const canManagePasswordShares = async (password, user) => {
@@ -55,6 +73,11 @@ const sharePassword = async (req, res) => {
 
     if (!password) {
       return res.status(404).json({ message: 'Password not found' });
+    }
+
+    const levelError = validateItemShareAccessLevel(password, accessLevel);
+    if (levelError) {
+      return res.status(400).json({ message: levelError });
     }
 
     const canShare = await canManagePasswordShares(password, req.user);
@@ -154,7 +177,7 @@ const sharePassword = async (req, res) => {
     await createNotification({
       userId: sharedUser.id,
       title: 'Password Shared',
-      message: `${req.user.email} shared "${password.name}" with you (${ACCESS_LEVEL_LABELS[accessLevel]})`,
+      message: `${req.user.email} shared "${password.name}" with you (${getShareAccessLabel(accessLevel, password.vault?.type)})`,
       type: 'SHARE_PASSWORD',
       metadata: {
         passwordId,
@@ -299,6 +322,11 @@ const removePasswordShare = async (req, res) => {
       return res.status(404).json({ message: 'Share not found' });
     }
 
+    const levelError = validateItemShareAccessLevel(share.password, accessLevel);
+    if (levelError) {
+      return res.status(400).json({ message: levelError });
+    }
+
     const isSelfLeave = req.user.id === share.sharedWithId;
     const isAdmin = ['SUPER_ADMIN', 'ADMIN'].includes(req.user.role);
     const canRemove =
@@ -374,6 +402,11 @@ const getPasswordShares = async (req, res) => {
 
     if (!password) {
       return res.status(404).json({ message: 'Password not found' });
+    }
+
+    const levelError = validateItemShareAccessLevel(password, accessLevel);
+    if (levelError) {
+      return res.status(400).json({ message: levelError });
     }
 
     const isAdmin = ['SUPER_ADMIN', 'ADMIN'].includes(req.user.role);
@@ -466,6 +499,11 @@ const updatePasswordSharePermission = async (req, res) => {
       return res.status(404).json({ message: 'Share not found' });
     }
 
+    const levelError = validateItemShareAccessLevel(share.password, accessLevel);
+    if (levelError) {
+      return res.status(400).json({ message: levelError });
+    }
+
     const canManage = await canManagePasswordShares(share.password, req.user);
     if (!canManage) {
       return res.status(403).json({
@@ -534,7 +572,7 @@ const updatePasswordSharePermission = async (req, res) => {
       await createNotification({
         userId: share.sharedWithId,
         title: 'Shared Password Access Updated',
-        message: `Your access to "${share.password?.name || 'an item'}" was changed to ${ACCESS_LEVEL_LABELS[accessLevel] || accessLevel}`,
+        message: `Your access to "${share.password?.name || 'an item'}" was changed to ${getShareAccessLabel(accessLevel, share.password?.vault?.type)}`,
         type: 'SHARE_PASSWORD',
         metadata: {
           passwordId: share.passwordId,

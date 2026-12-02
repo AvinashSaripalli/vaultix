@@ -25,7 +25,40 @@ export const SHARE_ACCESS_LEVELS = [
   },
 ];
 
-export const getShareAccessMeta = (level = 'READ_ONLY') => {
+export const PERSONAL_SHARE_ACCESS_LEVELS = [
+  {
+    value: 'READ_ONLY',
+    label: 'Read Only (Autofill Only)',
+    shortLabel: 'Read Only',
+    description: 'Autofill only via extension; secrets stay hidden under org policy.',
+    badgeClass: SHARE_ACCESS_LEVELS[0].badgeClass,
+  },
+  {
+    value: 'READ_WRITE',
+    label: 'View & Copy',
+    shortLabel: 'View & Copy',
+    description:
+      'Recipient can view, copy, and autofill this credential (Personal Vault items cannot be edited by recipients).',
+    badgeClass: SHARE_ACCESS_LEVELS[1].badgeClass,
+  },
+];
+
+export const isPersonalVaultItem = (password) => {
+  if (!password) return false;
+  if (password.vault?.type === 'PERSONAL') return true;
+  if (password.vault?.type === 'COMPANY' || password.vault?.type === 'ORGANIZATION') {
+    return false;
+  }
+  if (password.myWrappedKey !== undefined || password.effectiveAccess !== undefined) {
+    return false;
+  }
+  return true;
+};
+
+export const getShareAccessOptions = (isPersonal = false) =>
+  isPersonal ? PERSONAL_SHARE_ACCESS_LEVELS : SHARE_ACCESS_LEVELS;
+
+export const getShareAccessMeta = (level = 'READ_ONLY', { isPersonal = false } = {}) => {
   if (level === 'ADMINISTRATOR') {
     return {
       value: 'ADMINISTRATOR',
@@ -36,6 +69,15 @@ export const getShareAccessMeta = (level = 'READ_ONLY') => {
         'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/50 dark:text-purple-300 dark:border-purple-800/70',
     };
   }
+
+  if (isPersonal) {
+    const normalized = level === 'FULL_ACCESS' ? 'READ_WRITE' : level;
+    return (
+      PERSONAL_SHARE_ACCESS_LEVELS.find((opt) => opt.value === normalized) ||
+      PERSONAL_SHARE_ACCESS_LEVELS[0]
+    );
+  }
+
   return (
     SHARE_ACCESS_LEVELS.find((opt) => opt.value === level) ||
     SHARE_ACCESS_LEVELS[0]

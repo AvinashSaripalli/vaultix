@@ -15,6 +15,14 @@ const { getVaultPolicy, validateAgainstPolicy } = require('../utils/vaultPolicy'
 const { getEffectiveOrganizationPolicy } = require('../utils/organizationPolicy');
 const { computeChangeSummary, archivePasswordRevision } = require('../utils/revisionHelper');
 
+const isUnauthorizedPersonalVaultMutation = async (password, userId) => {
+  if (!password?.vaultId) return false;
+  const vaultType = await getVaultType(password.vaultId);
+  if (vaultType !== 'PERSONAL') return false;
+  const vaultAccess = await getVaultAccess(password.vaultId, userId);
+  return vaultAccess !== 'ADMINISTRATOR';
+};
+
 const notifyCollaboratorsOnPasswordChange = async ({
   folderId,
   vaultId,
@@ -874,13 +882,10 @@ const updatePassword = async (req, res) => {
     }
 
     const vaultType = await getVaultType(existingPassword.vaultId);
-    if (vaultType === 'PERSONAL') {
-      const vaultAccess = await getVaultAccess(existingPassword.vaultId, req.user.id);
-      if (vaultAccess !== 'ADMINISTRATOR') {
-        return res.status(403).json({
-          message: 'Only the personal vault owner can modify personal vault items',
-        });
-      }
+    if (await isUnauthorizedPersonalVaultMutation(existingPassword, req.user.id)) {
+      return res.status(403).json({
+        message: 'Only the personal vault owner can modify personal vault items',
+      });
     }
 
     const updatedPassword = await prisma.$transaction(async (tx) => {
@@ -1085,6 +1090,12 @@ const deletePassword = async (req, res) => {
       return res.status(403).json({ message: 'Access denied' });
     }
 
+    if (await isUnauthorizedPersonalVaultMutation(password, req.user.id)) {
+      return res.status(403).json({
+        message: 'Only the personal vault owner can delete personal vault items',
+      });
+    }
+
     const subtreeIds = await collectSubtreeIds(req.params.id);
 
     const now = new Date();
@@ -1150,6 +1161,12 @@ const restorePassword = async (req, res) => {
     const access = await getPasswordItemAccess(password, req.user.id);
     if (!access || !['ADMINISTRATOR', 'FULL_ACCESS'].includes(access)) {
       return res.status(403).json({ message: 'Access denied' });
+    }
+
+    if (await isUnauthorizedPersonalVaultMutation(password, req.user.id)) {
+      return res.status(403).json({
+        message: 'Only the personal vault owner can restore personal vault items',
+      });
     }
 
     let targetFolderId = password.folderId;
@@ -1266,6 +1283,12 @@ const purgePassword = async (req, res) => {
     const access = await getPasswordItemAccess(password, req.user.id);
     if (!access || !['ADMINISTRATOR', 'FULL_ACCESS'].includes(access)) {
       return res.status(403).json({ message: 'Access denied' });
+    }
+
+    if (await isUnauthorizedPersonalVaultMutation(password, req.user.id)) {
+      return res.status(403).json({
+        message: 'Only the personal vault owner can restore personal vault items',
+      });
     }
 
     const subtreeIds = await collectSubtreeIds(req.params.id);
@@ -1977,6 +2000,12 @@ const restorePasswordRevision = async (req, res) => {
     const access = await getPasswordItemAccess(existingPassword, req.user.id);
     if (!access || !['ADMINISTRATOR', 'READ_WRITE', 'FULL_ACCESS'].includes(access)) {
       return res.status(403).json({ message: 'Write permission required to restore revisions' });
+    }
+
+    if (await isUnauthorizedPersonalVaultMutation(existingPassword, req.user.id)) {
+      return res.status(403).json({
+        message: 'Only the personal vault owner can restore personal vault revisions',
+      });
     }
 
     const targetRevision = await prisma.passwordRevision.findFirst({

@@ -33,11 +33,16 @@ import {
 } from '../../utils/secureSession';
 import { secureCopyText } from '../../utils/clipboard';
 import { showToast } from '../../utils/toast';
-import { SHARE_ACCESS_LEVELS, getShareAccessMeta } from '../../utils/shareAccessLevels';
+import {
+  getShareAccessMeta,
+  getShareAccessOptions,
+  isPersonalVaultItem,
+} from '../../utils/shareAccessLevels';
 
 function SharePasswordModal({
   open,
   password,
+  isPersonalVault,
   loading,
   error,
   canManageAccess,
@@ -48,6 +53,8 @@ function SharePasswordModal({
 }) {
   const authState = useSelector((state) => state.auth);
   const currentUser = authState.user;
+  const isPersonal = isPersonalVault ?? isPersonalVaultItem(password);
+  const accessOptions = getShareAccessOptions(isPersonal);
   const [activeTab, setActiveTab] = useState('user'); // 'user' | 'link'
 
   // User share state
@@ -166,7 +173,7 @@ function SharePasswordModal({
             : item
         )
       );
-      const meta = getShareAccessMeta(nextAccessLevel);
+      const meta = getShareAccessMeta(nextAccessLevel, { isPersonal });
       const userName = share.sharedWith?.fullName || share.sharedWith?.email || 'user';
       showToast(`Updated ${userName}'s access to ${meta.shortLabel}`, 'success');
       if (onShareMutated) onShareMutated();
@@ -423,7 +430,7 @@ function SharePasswordModal({
                       aria-label="Share access level"
                       className="h-10 border border-slate-300 bg-white text-slate-800 rounded-xl px-3 text-xs font-semibold outline-none dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100 focus:border-indigo-500 transition"
                     >
-                      {SHARE_ACCESS_LEVELS.map((opt) => (
+                      {accessOptions.map((opt) => (
                         <option key={opt.value} value={opt.value}>
                           {opt.shortLabel}
                         </option>
@@ -453,9 +460,9 @@ function SharePasswordModal({
 
                 <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
                   <strong className="text-slate-700 dark:text-slate-300">
-                    {getShareAccessMeta(accessLevel).label}:
+                    {getShareAccessMeta(accessLevel, { isPersonal }).label}:
                   </strong>{' '}
-                  {getShareAccessMeta(accessLevel).description}
+                  {getShareAccessMeta(accessLevel, { isPersonal }).description}
                 </p>
 
                 <div className="mt-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/25 border border-emerald-200/70 dark:border-emerald-800/50 p-2.5">
@@ -508,8 +515,10 @@ function SharePasswordModal({
                         .toUpperCase();
                       const isRevoking = revokingShareId === share.id;
                       const isUpdating = updatingShareId === share.id;
-                      const shareAccess = share.accessLevel || 'READ_ONLY';
-                      const accessMeta = getShareAccessMeta(shareAccess);
+                      const rawAccess = share.accessLevel || 'READ_ONLY';
+                      const shareAccess =
+                        isPersonal && rawAccess === 'FULL_ACCESS' ? 'READ_WRITE' : rawAccess;
+                      const accessMeta = getShareAccessMeta(shareAccess, { isPersonal });
 
                       return (
                         <div
@@ -540,7 +549,7 @@ function SharePasswordModal({
                                   aria-label={`Change access level for ${targetUser?.fullName || 'user'}`}
                                   className={`text-[11px] font-semibold px-2.5 py-1 rounded-lg border outline-none cursor-pointer transition disabled:opacity-60 ${accessMeta.badgeClass}`}
                                 >
-                                  {SHARE_ACCESS_LEVELS.map((opt) => (
+                                  {accessOptions.map((opt) => (
                                     <option
                                       key={opt.value}
                                       value={opt.value}
