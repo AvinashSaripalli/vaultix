@@ -33,23 +33,27 @@ import {
 } from '../../utils/secureSession';
 import { secureCopyText } from '../../utils/clipboard';
 import { showToast } from '../../utils/toast';
+import { SHARE_ACCESS_LEVELS, getShareAccessMeta } from '../../utils/shareAccessLevels';
 
 function SharePasswordModal({
   open,
   password,
   loading,
   error,
+  canManageAccess,
   onClose,
   onSubmit,
   onManageShares,
   onShareMutated,
 }) {
   const authState = useSelector((state) => state.auth);
+  const currentUser = authState.user;
   const [activeTab, setActiveTab] = useState('user'); // 'user' | 'link'
 
   // User share state
   const [users, setUsers] = useState([]);
   const [selectedUserId, setSelectedUserId] = useState('');
+  const [accessLevel, setAccessLevel] = useState('READ_ONLY');
   const [fetchingUsers, setFetchingUsers] = useState(false);
   const [localError, setLocalError] = useState('');
 
@@ -57,6 +61,17 @@ function SharePasswordModal({
   const [activeShares, setActiveShares] = useState([]);
   const [loadingShares, setLoadingShares] = useState(false);
   const [revokingShareId, setRevokingShareId] = useState(null);
+  const [updatingShareId, setUpdatingShareId] = useState(null);
+
+  const canManage =
+    canManageAccess ??
+    Boolean(
+      ['SUPER_ADMIN', 'ADMIN'].includes(currentUser?.role) ||
+        password?.createdById === currentUser?.id ||
+        password?.vault?.ownerId === currentUser?.id ||
+        ['ADMINISTRATOR', 'FULL_ACCESS'].includes(password?.effectiveAccess) ||
+        !password?.vaultId
+    );
 
   // Secure Link state
   const [linkExpiration, setLinkExpiration] = useState('24h'); // '1h', '24h', '7d'
@@ -89,6 +104,7 @@ function SharePasswordModal({
       setLinkCopied(false);
       setLocalError('');
       setSelectedUserId('');
+      setAccessLevel('READ_ONLY');
       setActiveShares([]);
       return;
     }
@@ -112,6 +128,7 @@ function SharePasswordModal({
 
   const handleClose = () => {
     setSelectedUserId('');
+    setAccessLevel('READ_ONLY');
     setLocalError('');
     setGeneratedLink('');
     setLinkCopied(false);
@@ -125,12 +142,39 @@ function SharePasswordModal({
     }
     setLocalError('');
     if (onSubmit) {
-      const success = await onSubmit(selectedUserId);
+      const success = await onSubmit(selectedUserId, accessLevel);
       if (success !== false) {
         setSelectedUserId('');
+        setAccessLevel('READ_ONLY');
         await fetchActiveShares();
         if (onShareMutated) onShareMutated();
       }
+    }
+  };
+
+  const handleUpdateShareAccess = async (share, nextAccessLevel) => {
+    if (!share?.id || !nextAccessLevel || share.accessLevel === nextAccessLevel) return;
+    try {
+      setUpdatingShareId(share.id);
+      const res = await api.patch(`/password-shares/${share.id}`, {
+        accessLevel: nextAccessLevel,
+      });
+      setActiveShares((prev) =>
+        prev.map((item) =>
+          item.id === share.id
+            ? { ...item, ...(res.data || {}), accessLevel: nextAccessLevel }
+            : item
+        )
+      );
+      const meta = getShareAccessMeta(nextAccessLevel);
+      const userName = share.sharedWith?.fullName || share.sharedWith?.email || 'user';
+      showToast(`Updated ${userName}'s access to ${meta.shortLabel}`, 'success');
+      if (onShareMutated) onShareMutated();
+    } catch (err) {
+      console.error('Failed to update share access:', err);
+      showToast(err.response?.data?.message || 'Failed to update access level', 'error');
+    } finally {
+      setUpdatingShareId(null);
     }
   };
 
@@ -355,11 +399,11 @@ function SharePasswordModal({
                   Share with a team member
                 </label>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2">
                   <select
                     value={selectedUserId}
                     onChange={(e) => setSelectedUserId(e.target.value)}
-                    className="flex-1 border border-slate-300 bg-white text-slate-800 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm outline-none dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100 focus:border-indigo-500 transition"
+                    className="flex-1 border border-slate-300 bg-white text-slate-800 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm outline-none dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100 focus:border-indigo-500 transition min-w-0"
                   >
                     <option value="">
                       {fetchingUsers ? 'Loading team members...' : 'Choose a team member...'}
@@ -372,25 +416,47 @@ function SharePasswordModal({
                     ))}
                   </select>
 
-                  <button
-                    type="button"
-                    onClick={handleSubmit}
-                    disabled={loading || fetchingUsers || !selectedUserId}
-                    className="h-10 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold transition shadow-sm disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5 shrink-0"
-                  >
-                    {loading ? (
-                      <>
-                        <Loader2 size={14} className="animate-spin" />
-                        <span>Sharing...</span>
-                      </>
-                    ) : (
-                      <>
-                        <Share2 size={14} />
-                        <span>Share</span>
-                      </>
-                    )}
-                  </button>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <select
+                      value={accessLevel}
+                      onChange={(e) => setAccessLevel(e.target.value)}
+                      aria-label="Share access level"
+                      className="h-10 border border-slate-300 bg-white text-slate-800 rounded-xl px-3 text-xs font-semibold outline-none dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100 focus:border-indigo-500 transition"
+                    >
+                      {SHARE_ACCESS_LEVELS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.shortLabel}
+                        </option>
+                      ))}
+                    </select>
+
+                    <button
+                      type="button"
+                      onClick={handleSubmit}
+                      disabled={loading || fetchingUsers || !selectedUserId}
+                      className="h-10 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold transition shadow-sm disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1.5 shrink-0"
+                    >
+                      {loading ? (
+                        <>
+                          <Loader2 size={14} className="animate-spin" />
+                          <span>Sharing...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Share2 size={14} />
+                          <span>Share</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
                 </div>
+
+                <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                  <strong className="text-slate-700 dark:text-slate-300">
+                    {getShareAccessMeta(accessLevel).label}:
+                  </strong>{' '}
+                  {getShareAccessMeta(accessLevel).description}
+                </p>
 
                 <div className="mt-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/25 border border-emerald-200/70 dark:border-emerald-800/50 p-2.5">
                   <div className="flex items-start gap-2 text-emerald-800 dark:text-emerald-300">
@@ -441,11 +507,14 @@ function SharePasswordModal({
                         .join('')
                         .toUpperCase();
                       const isRevoking = revokingShareId === share.id;
+                      const isUpdating = updatingShareId === share.id;
+                      const shareAccess = share.accessLevel || 'READ_ONLY';
+                      const accessMeta = getShareAccessMeta(shareAccess);
 
                       return (
                         <div
                           key={share.id}
-                          className="flex items-center justify-between p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-750 hover:border-slate-300 dark:hover:border-slate-600 transition"
+                          className="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-750 hover:border-slate-300 dark:hover:border-slate-600 transition"
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
                             <div className="w-8 h-8 rounded-full bg-indigo-100 text-indigo-700 dark:bg-indigo-900/60 dark:text-indigo-300 flex items-center justify-center text-xs font-bold shrink-0">
@@ -462,14 +531,39 @@ function SharePasswordModal({
                           </div>
 
                           <div className="flex items-center gap-2 shrink-0">
-                            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300">
-                              Direct Access
-                            </span>
+                            {canManage ? (
+                              <div className="relative flex items-center">
+                                <select
+                                  value={shareAccess}
+                                  disabled={isUpdating || isRevoking}
+                                  onChange={(e) => handleUpdateShareAccess(share, e.target.value)}
+                                  aria-label={`Change access level for ${targetUser?.fullName || 'user'}`}
+                                  className={`text-[11px] font-semibold px-2.5 py-1 rounded-lg border outline-none cursor-pointer transition disabled:opacity-60 ${accessMeta.badgeClass}`}
+                                >
+                                  {SHARE_ACCESS_LEVELS.map((opt) => (
+                                    <option
+                                      key={opt.value}
+                                      value={opt.value}
+                                      className="bg-white text-slate-800 dark:bg-slate-800 dark:text-slate-100"
+                                    >
+                                      {opt.shortLabel}
+                                    </option>
+                                  ))}
+                                </select>
+                                {isUpdating && (
+                                  <Loader2 size={12} className="animate-spin text-indigo-500 ml-1" />
+                                )}
+                              </div>
+                            ) : (
+                              <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${accessMeta.badgeClass}`}>
+                                {accessMeta.shortLabel}
+                              </span>
+                            )}
                             <button
                               type="button"
                               onClick={() => handleRevokeShare(share.id, targetUser?.fullName || targetUser?.email)}
-                              disabled={isRevoking}
-                              className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-950/40 dark:text-rose-400 transition"
+                              disabled={isRevoking || isUpdating}
+                              className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-950/40 dark:text-rose-400 transition disabled:opacity-50"
                               title="Revoke access for this user"
                               aria-label="Revoke Access"
                             >
@@ -484,6 +578,12 @@ function SharePasswordModal({
                       );
                     })}
                   </div>
+                )}
+
+                {activeShares.length > 0 && (
+                  <p className="mt-2 text-[11px] text-slate-400 dark:text-slate-500">
+                    Folder/vault permissions still apply if they already grant a user higher access than their direct item share.
+                  </p>
                 )}
               </div>
 

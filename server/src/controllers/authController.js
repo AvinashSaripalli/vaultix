@@ -1836,7 +1836,7 @@ const getSyncStatus = async (req, res) => {
       prisma.passwordShare.aggregate({
         where: { sharedWithId: userId },
         _count: { _all: true },
-        _max: { createdAt: true },
+        _max: { createdAt: true, updatedAt: true },
       }),
       prisma.vaultPermission.aggregate({
         where: { userId },
@@ -1869,7 +1869,7 @@ const getSyncStatus = async (req, res) => {
 
     const toTs = (d) => (d ? new Date(d).getTime() : 0);
     const entryTs = toTs(entryAgg._max?.updatedAt);
-    const shareTs = toTs(shareAgg._max?.createdAt);
+    const shareTs = Math.max(toTs(shareAgg._max?.createdAt), toTs(shareAgg._max?.updatedAt));
     const vaultPermTs = toTs(vaultPermAgg._max?.createdAt);
     const folderPermTs = toTs(folderPermAgg._max?.createdAt);
     const deptMemberTs = toTs(deptMemberAgg._max?.createdAt);

@@ -14,9 +14,13 @@ import {
   Loader2,
 } from 'lucide-react';
 import api from '../../services/api';
-import { sharePasswordToUser } from '../../features/sharedPasswords/sharedPasswordsSlice';
+import {
+  sharePasswordToUser,
+  updatePasswordSharePermission,
+} from '../../features/sharedPasswords/sharedPasswordsSlice';
 import { hapticMedium, hapticSuccess, hapticLight } from '../../utils/haptics';
 import ItemServiceIcon from '../../components/common/ItemServiceIcon';
+import { SHARE_ACCESS_LEVELS, getShareAccessMeta } from '../../utils/shareAccessLevels';
 
 export default function MobileShareSheet({
   isOpen,
@@ -31,6 +35,7 @@ export default function MobileShareSheet({
 
   const [users, setUsers] = useState([]);
   const [selectedUserId, setSelectedUserId] = useState('');
+  const [accessLevel, setAccessLevel] = useState('READ_ONLY');
   const [search, setSearch] = useState('');
   const [fetchingUsers, setFetchingUsers] = useState(false);
   const [localError, setLocalError] = useState('');
@@ -39,6 +44,15 @@ export default function MobileShareSheet({
   const [activeShares, setActiveShares] = useState([]);
   const [loadingShares, setLoadingShares] = useState(false);
   const [revokingShareId, setRevokingShareId] = useState(null);
+  const [updatingShareId, setUpdatingShareId] = useState(null);
+
+  const canManage = Boolean(
+    ['SUPER_ADMIN', 'ADMIN'].includes(currentUser?.role) ||
+      item?.createdById === currentUser?.id ||
+      item?.vault?.ownerId === currentUser?.id ||
+      ['ADMINISTRATOR', 'FULL_ACCESS'].includes(item?.effectiveAccess) ||
+      !item?.vaultId
+  );
 
   const fetchActiveShares = async () => {
     if (!item?.id) return;
@@ -61,6 +75,7 @@ export default function MobileShareSheet({
   useEffect(() => {
     if (!isOpen || !item?.id) {
       setSelectedUserId('');
+      setAccessLevel('READ_ONLY');
       setSearch('');
       setLocalError('');
       setActiveShares([]);
@@ -120,6 +135,7 @@ export default function MobileShareSheet({
         sharePasswordToUser({
           passwordId: item.id,
           userId: selectedUserId,
+          accessLevel,
           password: item,
         })
       );
@@ -129,6 +145,7 @@ export default function MobileShareSheet({
         const sharedUserName = users.find((u) => u.id === selectedUserId)?.fullName || 'User';
         onSuccess?.(`Shared "${item.name}" with ${sharedUserName}`);
         setSelectedUserId('');
+        setAccessLevel('READ_ONLY');
         await fetchActiveShares();
         if (onShareMutated) onShareMutated();
       } else {
@@ -136,6 +153,41 @@ export default function MobileShareSheet({
       }
     } catch (err) {
       setLocalError(err.message || 'Share failed');
+    }
+  };
+
+  const handleUpdateShareAccess = async (share, nextAccessLevel) => {
+    if (!share?.id || !nextAccessLevel || share.accessLevel === nextAccessLevel) return;
+    try {
+      setUpdatingShareId(share.id);
+      hapticLight();
+      const result = await dispatch(
+        updatePasswordSharePermission({
+          shareId: share.id,
+          accessLevel: nextAccessLevel,
+        })
+      );
+      if (updatePasswordSharePermission.fulfilled.match(result)) {
+        hapticSuccess();
+        setActiveShares((prev) =>
+          prev.map((entry) =>
+            entry.id === share.id
+              ? { ...entry, ...(result.payload || {}), accessLevel: nextAccessLevel }
+              : entry
+          )
+        );
+        const userName = share.sharedWith?.fullName || share.sharedWith?.email || 'User';
+        onSuccess?.(
+          `Updated ${userName}'s access to ${getShareAccessMeta(nextAccessLevel).shortLabel}`
+        );
+        if (onShareMutated) onShareMutated();
+      } else {
+        setLocalError(result.payload || 'Failed to update access level.');
+      }
+    } catch (err) {
+      setLocalError(err.message || 'Failed to update access level.');
+    } finally {
+      setUpdatingShareId(null);
     }
   };
 
@@ -286,6 +338,38 @@ export default function MobileShareSheet({
               </div>
             )}
 
+            {/* Access Level Selector */}
+            <div className="space-y-1.5 pt-1">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 px-1 block">
+                Access Level
+              </span>
+              <div className="grid grid-cols-3 gap-1.5">
+                {SHARE_ACCESS_LEVELS.map((opt) => {
+                  const selected = accessLevel === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => {
+                        hapticLight();
+                        setAccessLevel(opt.value);
+                      }}
+                      className={`py-2 px-2 rounded-xl border text-[11px] font-semibold transition ${
+                        selected
+                          ? 'border-indigo-500 bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300 dark:border-indigo-500'
+                          : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      {opt.shortLabel}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-[10px] text-slate-500 dark:text-slate-400 px-1">
+                {getShareAccessMeta(accessLevel).description}
+              </p>
+            </div>
+
             {/* Zero Knowledge Notice */}
             <div className="rounded-xl bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200/60 dark:border-emerald-800/40 p-2.5 flex items-start gap-2">
               <ShieldCheck size={14} className="text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
@@ -332,6 +416,9 @@ export default function MobileShareSheet({
                     .join('')
                     .toUpperCase();
                   const isRevoking = revokingShareId === share.id;
+                  const isUpdating = updatingShareId === share.id;
+                  const shareAccess = share.accessLevel || 'READ_ONLY';
+                  const accessMeta = getShareAccessMeta(shareAccess);
 
                   return (
                     <div
@@ -353,14 +440,34 @@ export default function MobileShareSheet({
                       </div>
 
                       <div className="flex items-center gap-1.5 shrink-0">
-                        <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                          Direct
-                        </span>
+                        {canManage ? (
+                          <select
+                            value={shareAccess}
+                            disabled={isUpdating || isRevoking}
+                            onChange={(e) => handleUpdateShareAccess(share, e.target.value)}
+                            aria-label={`Change access level for ${targetUser?.fullName || 'user'}`}
+                            className={`text-[10px] font-semibold px-2 py-1 rounded-lg border outline-none cursor-pointer disabled:opacity-60 ${accessMeta.badgeClass}`}
+                          >
+                            {SHARE_ACCESS_LEVELS.map((opt) => (
+                              <option
+                                key={opt.value}
+                                value={opt.value}
+                                className="bg-white text-slate-800 dark:bg-slate-900 dark:text-slate-100"
+                              >
+                                {opt.shortLabel}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <span className={`text-[9px] font-semibold px-1.5 py-0.5 rounded border ${accessMeta.badgeClass}`}>
+                            {accessMeta.shortLabel}
+                          </span>
+                        )}
                         <button
                           type="button"
                           onClick={() => handleRevokeShare(share.id, targetUser?.fullName || targetUser?.email)}
-                          disabled={isRevoking}
-                          className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 active:scale-95 transition"
+                          disabled={isRevoking || isUpdating}
+                          className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 active:scale-95 transition disabled:opacity-50"
                           title="Revoke access"
                           aria-label="Revoke Access"
                         >

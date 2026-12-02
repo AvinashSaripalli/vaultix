@@ -12,11 +12,13 @@ import {
 import { useDispatch, useSelector } from 'react-redux';
 import AppLayout from '../../components/layout/AppLayout';
 import SharedItemDetailsPanel from './SharedItemDetailsPanel';
+import EditSharedItemModal from './EditSharedItemModal';
 import ModalPortal, { ModalBackdrop } from '../../components/common/ModalPortal';
 import ConfirmModal from '../../components/common/ConfirmModal';
 import VerifyMasterPasswordModal from '../../components/security/VerifyMasterPasswordModal';
 import ItemServiceIcon from '../../components/common/ItemServiceIcon';
 import ItemTypeBadge from '../../components/myVault/ItemTypeBadge';
+import { getShareAccessMeta } from '../../utils/shareAccessLevels';
 import { fetchSharedWithMe, removePasswordShare } from '../../features/sharedPasswords/sharedPasswordsSlice';
 import {
   decryptText,
@@ -75,6 +77,7 @@ function SharedWithMePage() {
   const [reVerifyOpen, setReVerifyOpen] = useState(false);
   const [pendingActionItem, setPendingActionItem] = useState(null);
   const [confirmLeave, setConfirmLeave] = useState({ open: false, item: null, loading: false });
+  const [editingShare, setEditingShare] = useState({ open: false, item: null, decrypted: null });
 
   // Option 2: Master Password Gatekeeper
   const [unlockedItemIds, setUnlockedItemIds] = useState({});
@@ -472,6 +475,11 @@ function SharedWithMePage() {
                         const meta = getItemTypeMeta(pwd?.type);
                         const isCompany = getShareOrigin(item) === 'COMPANY';
                         const folderName = pwd.folder?.name;
+                        const shareAccessMeta = getShareAccessMeta(
+                          item.effectiveAccess ||
+                            item.accessLevel ||
+                            (item.canViewSecrets === false ? 'READ_ONLY' : 'READ_WRITE')
+                        );
 
                         return (
                           <button
@@ -490,12 +498,19 @@ function SharedWithMePage() {
                             <ItemServiceIcon name={pwd.name} type={pwd.type} size="md" />
 
                             <div className="flex-1 min-w-0">
-                              {/* Line 1: Bold title + Category Badge right aligned */}
+                              {/* Line 1: Bold title + Access Badge + Category Badge */}
                               <div className="flex items-center justify-between gap-1.5 min-w-0">
                                 <span className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate tracking-tight">
                                   {pwd.name || 'Untitled'}
                                 </span>
-                                <ItemTypeBadge type={pwd.type} size="xs" />
+                                <div className="flex items-center gap-1 shrink-0">
+                                  <span
+                                    className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-full border ${shareAccessMeta.badgeClass}`}
+                                  >
+                                    {shareAccessMeta.shortLabel}
+                                  </span>
+                                  <ItemTypeBadge type={pwd.type} size="xs" />
+                                </div>
                               </div>
 
                               {/* Line 2: Login or Account details (Full width, no premature truncation) */}
@@ -614,6 +629,13 @@ function SharedWithMePage() {
                     isDecrypting={decryptingId === selectedShare?.id}
                     onCopy={handleCopy}
                     onLeaveShare={(item) => setConfirmLeave({ open: true, item, loading: false })}
+                    onEditItem={(item, currentDecrypted) =>
+                      setEditingShare({
+                        open: true,
+                        item,
+                        decrypted: currentDecrypted || decryptedData[item.id] || null,
+                      })
+                    }
                     onBack={() => setSelectedShareId(null)}
                     onRequestDecrypt={handleRequestDecrypt}
                   />
@@ -684,6 +706,23 @@ function SharedWithMePage() {
               setUnlockedItemIds((prev) => ({ ...prev, [itemToDecrypt.id]: true }));
               await handleRequestDecrypt(itemToDecrypt);
             }
+          }}
+        />
+
+        {/* Edit Shared Company Item Modal */}
+        <EditSharedItemModal
+          open={editingShare.open}
+          item={editingShare.item}
+          decrypted={editingShare.decrypted}
+          onClose={() => setEditingShare({ open: false, item: null, decrypted: null })}
+          onSaved={({ shareId, password: nextPassword, note: nextNote, fields: nextFields }) => {
+            if (shareId) {
+              setDecryptedData((prev) => ({
+                ...prev,
+                [shareId]: { password: nextPassword, note: nextNote, fields: nextFields },
+              }));
+            }
+            dispatch(fetchSharedWithMe());
           }}
         />
 

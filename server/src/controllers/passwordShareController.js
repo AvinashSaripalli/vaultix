@@ -4,13 +4,45 @@ const createNotification = require('../utils/createNotification');
 const { getPasswordItemAccess, isAdminUser } = require('../utils/permissions');
 const { getEffectiveOrganizationPolicy } = require('../utils/organizationPolicy');
 
+const VALID_ITEM_SHARE_LEVELS = ['READ_ONLY', 'READ_WRITE', 'FULL_ACCESS'];
+const ACCESS_LEVEL_LABELS = {
+  READ_ONLY: 'Read Only (Autofill Only)',
+  READ_WRITE: 'Read & Write (Can Edit)',
+  FULL_ACCESS: 'Full Access',
+};
+
+const canManagePasswordShares = async (password, user) => {
+  const isAdmin = ['SUPER_ADMIN', 'ADMIN'].includes(user.role);
+  const isOwner =
+    password.createdById === user.id ||
+    password.vault?.ownerId === user.id;
+
+  if (isAdmin || isOwner) return true;
+
+  const access = await getPasswordItemAccess(password, user.id);
+  return ['ADMINISTRATOR', 'FULL_ACCESS'].includes(access);
+};
+
 const sharePassword = async (req, res) => {
   try {
     const { passwordId } = req.params;
-    const { userId, encryptedItemKey, reEncryptedPassword, reEncryptedNote, reEncryptedFields } = req.body;
+    const {
+      userId,
+      accessLevel = 'READ_ONLY',
+      encryptedItemKey,
+      reEncryptedPassword,
+      reEncryptedNote,
+      reEncryptedFields,
+    } = req.body;
 
     if (!userId) {
       return res.status(400).json({ message: 'User is required' });
+    }
+
+    if (!VALID_ITEM_SHARE_LEVELS.includes(accessLevel)) {
+      return res.status(400).json({
+        message: 'Invalid access level. Allowed values: READ_ONLY, READ_WRITE, FULL_ACCESS',
+      });
     }
 
     const password = await prisma.passwordEntry.findUnique({
@@ -25,19 +57,7 @@ const sharePassword = async (req, res) => {
       return res.status(404).json({ message: 'Password not found' });
     }
 
-    const isAdmin = ['SUPER_ADMIN', 'ADMIN'].includes(req.user.role);
-    const isOwner =
-      password.createdById === req.user.id ||
-      password.vault?.ownerId === req.user.id;
-
-    let canShare = isAdmin || isOwner;
-    if (!canShare) {
-      const access = await getPasswordItemAccess(password, req.user.id);
-      if (['ADMINISTRATOR', 'FULL_ACCESS'].includes(access)) {
-        canShare = true;
-      }
-    }
-
+    const canShare = await canManagePasswordShares(password, req.user);
     if (!canShare) {
       return res.status(403).json({
         message: 'You do not have permission to share this item',
@@ -66,6 +86,7 @@ const sharePassword = async (req, res) => {
         },
       },
       update: {
+        accessLevel,
         ...(encryptedItemKey && { encryptedItemKey }),
         ...(reEncryptedPassword !== undefined && { reEncryptedPassword: reEncryptedPassword || null }),
         ...(reEncryptedNote !== undefined && { reEncryptedNote: reEncryptedNote || null }),
@@ -76,6 +97,7 @@ const sharePassword = async (req, res) => {
         passwordId,
         sharedWithId: sharedUser.id,
         sharedById: req.user.id,
+        accessLevel,
         encryptedItemKey: encryptedItemKey || null,
         reEncryptedPassword: reEncryptedPassword || null,
         reEncryptedNote: reEncryptedNote || null,
@@ -87,6 +109,7 @@ const sharePassword = async (req, res) => {
             id: true,
             fullName: true,
             email: true,
+            role: true,
           },
         },
         sharedBy: {
@@ -117,8 +140,11 @@ const sharePassword = async (req, res) => {
         targetId: passwordId,
         metadata: {
           passwordId,
+          name: password.name,
+          accessLevel,
           sharedWithId: sharedUser.id,
           sharedWithName: sharedUser.fullName,
+          sharedWithEmail: sharedUser.email,
           folderId: password.folderId,
           vaultId: password.vaultId,
         },
@@ -128,11 +154,12 @@ const sharePassword = async (req, res) => {
     await createNotification({
       userId: sharedUser.id,
       title: 'Password Shared',
-      message: `${req.user.email} shared "${password.name}" with you`,
+      message: `${req.user.email} shared "${password.name}" with you (${ACCESS_LEVEL_LABELS[accessLevel]})`,
       type: 'SHARE_PASSWORD',
       metadata: {
         passwordId,
         shareId: share.id,
+        accessLevel,
         vaultId: password.vaultId,
         folderId: password.folderId,
       },
@@ -208,22 +235,34 @@ const getSharedWithMe = async (req, res) => {
 
     const enrichedShares = await Promise.all(
       sharedPasswords.map(async (share) => {
+        const effectiveAccess = share.password
+          ? (await getPasswordItemAccess(share.password, req.user.id)) ||
+            share.accessLevel ||
+            'READ_ONLY'
+          : share.accessLevel || 'READ_ONLY';
+
         let canViewSecrets = true;
         if (!admin && restrictReadOnly) {
-          const itemAccess = share.password
-            ? await getPasswordItemAccess(share.password, req.user.id)
-            : null;
-          const hasWritableAccess =
-            itemAccess && ['ADMINISTRATOR', 'FULL_ACCESS', 'READ_WRITE'].includes(itemAccess);
+          const hasWritableAccess = [
+            'ADMINISTRATOR',
+            'FULL_ACCESS',
+            'READ_WRITE',
+          ].includes(effectiveAccess);
           if (!hasWritableAccess) {
             canViewSecrets = false;
           }
         }
         return {
           ...share,
+          accessLevel: share.accessLevel || 'READ_ONLY',
+          effectiveAccess,
           canViewSecrets,
           password: share.password
-            ? { ...share.password, canViewSecrets }
+            ? {
+                ...share.password,
+                effectiveAccess,
+                canViewSecrets,
+              }
             : share.password,
         };
       })
@@ -260,20 +299,13 @@ const removePasswordShare = async (req, res) => {
       return res.status(404).json({ message: 'Share not found' });
     }
 
+    const isSelfLeave = req.user.id === share.sharedWithId;
     const isAdmin = ['SUPER_ADMIN', 'ADMIN'].includes(req.user.role);
-    let canRemove =
+    const canRemove =
+      isSelfLeave ||
       isAdmin ||
       share.sharedById === req.user.id ||
-      share.sharedWithId === req.user.id ||
-      share.password.createdById === req.user.id ||
-      share.password.vault?.ownerId === req.user.id;
-
-    if (!canRemove) {
-      const access = await getPasswordItemAccess(share.password, req.user.id);
-      if (['ADMINISTRATOR', 'FULL_ACCESS'].includes(access)) {
-        canRemove = true;
-      }
-    }
+      (await canManagePasswordShares(share.password, req.user));
 
     if (!canRemove) {
       return res.status(403).json({ message: 'Access denied' });
@@ -302,7 +334,6 @@ const removePasswordShare = async (req, res) => {
       },
     });
 
-    const isSelfLeave = req.user.id === share.sharedWithId;
     const notifyTargetUserId = isSelfLeave ? share.sharedById : share.sharedWithId;
 
     if (notifyTargetUserId) {
@@ -393,8 +424,138 @@ const getPasswordShares = async (req, res) => {
   }
 };
 
+const updatePasswordSharePermission = async (req, res) => {
+  try {
+    const { shareId } = req.params;
+    const { accessLevel } = req.body;
+
+    if (!VALID_ITEM_SHARE_LEVELS.includes(accessLevel)) {
+      return res.status(400).json({
+        message: 'Invalid access level. Allowed values: READ_ONLY, READ_WRITE, FULL_ACCESS',
+      });
+    }
+
+    const share = await prisma.passwordShare.findUnique({
+      where: { id: shareId },
+      include: {
+        sharedWith: {
+          select: {
+            id: true,
+            fullName: true,
+            email: true,
+            role: true,
+          },
+        },
+        sharedBy: {
+          select: {
+            id: true,
+            fullName: true,
+            email: true,
+          },
+        },
+        password: {
+          include: {
+            vault: true,
+            folder: true,
+          },
+        },
+      },
+    });
+
+    if (!share) {
+      return res.status(404).json({ message: 'Share not found' });
+    }
+
+    const canManage = await canManagePasswordShares(share.password, req.user);
+    if (!canManage) {
+      return res.status(403).json({
+        message: 'You do not have permission to manage share access for this item',
+      });
+    }
+
+    if (share.accessLevel === accessLevel) {
+      return res.json(share);
+    }
+
+    const updatedShare = await prisma.passwordShare.update({
+      where: { id: shareId },
+      data: { accessLevel },
+      include: {
+        sharedWith: {
+          select: {
+            id: true,
+            fullName: true,
+            email: true,
+            role: true,
+          },
+        },
+        sharedBy: {
+          select: {
+            id: true,
+            fullName: true,
+            email: true,
+          },
+        },
+        password: {
+          select: {
+            id: true,
+            name: true,
+            type: true,
+            login: true,
+            url: true,
+          },
+        },
+      },
+    });
+
+    await prisma.activityLog.create({
+      data: {
+        id: await generateId('activityLog'),
+        userId: req.user.id,
+        action: 'UPDATE_PASSWORD_SHARE_PERMISSION',
+        targetType: 'PasswordEntry',
+        targetId: share.passwordId,
+        metadata: {
+          passwordId: share.passwordId,
+          shareId,
+          name: share.password?.name,
+          previousAccessLevel: share.accessLevel,
+          newAccessLevel: accessLevel,
+          sharedWithId: share.sharedWithId,
+          sharedWithName: share.sharedWith?.fullName,
+          sharedWithEmail: share.sharedWith?.email,
+          vaultId: share.password?.vaultId,
+          folderId: share.password?.folderId,
+        },
+      },
+    });
+
+    if (share.sharedWithId && share.sharedWithId !== req.user.id) {
+      await createNotification({
+        userId: share.sharedWithId,
+        title: 'Shared Password Access Updated',
+        message: `Your access to "${share.password?.name || 'an item'}" was changed to ${ACCESS_LEVEL_LABELS[accessLevel] || accessLevel}`,
+        type: 'SHARE_PASSWORD',
+        metadata: {
+          passwordId: share.passwordId,
+          shareId,
+          accessLevel,
+          vaultId: share.password?.vaultId,
+          folderId: share.password?.folderId,
+        },
+      });
+    }
+
+    res.json(updatedShare);
+  } catch (error) {
+    console.error('Update password share permission error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
 module.exports = {
   sharePassword,
+  updatePasswordSharePermission,
   getSharedWithMe,
   removePasswordShare,
   getPasswordShares,

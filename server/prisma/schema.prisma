@@ -274,18 +274,20 @@ model UserKeyPair {
 }
 
 model PasswordShare {
-  id                  String        @id
+  id                  String            @id
   passwordId          String
   sharedWithId        String
   sharedById          String
+  accessLevel         FolderAccessLevel @default(READ_ONLY)
   encryptedItemKey    String?
   reEncryptedPassword String?
   reEncryptedNote     String?
   reEncryptedFields   String?
-  createdAt           DateTime      @default(now())
-  password            PasswordEntry @relation(fields: [passwordId], references: [id], onDelete: Cascade)
-  sharedBy            User          @relation("PasswordSharedBy", fields: [sharedById], references: [id], onDelete: Cascade)
-  sharedWith          User          @relation("PasswordSharedWith", fields: [sharedWithId], references: [id], onDelete: Cascade)
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @default(now()) @updatedAt
+  password            PasswordEntry     @relation(fields: [passwordId], references: [id], onDelete: Cascade)
+  sharedBy            User              @relation("PasswordSharedBy", fields: [sharedById], references: [id], onDelete: Cascade)
+  sharedWith          User              @relation("PasswordSharedWith", fields: [sharedWithId], references: [id], onDelete: Cascade)
 
   @@unique([passwordId, sharedWithId])
   @@index([sharedWithId])
@@ -465,6 +467,7 @@ enum ActivityAction {
   COPY_PASSWORD
   AUTOFILL_PASSWORD
   SHARE_PASSWORD
+  UPDATE_PASSWORD_SHARE_PERMISSION
   REVOKE_PASSWORD_SHARE
   SHARE_VAULT
   IMPORT_PASSWORDS

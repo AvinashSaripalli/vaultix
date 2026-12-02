@@ -235,19 +235,70 @@ const getFolderDepartmentMembers = async () => {
   return [];
 };
 
+const getPasswordShareAccess = async (passwordId, userId) => {
+  if (!passwordId || !userId) return null;
+
+  const share = await prisma.passwordShare.findUnique({
+    where: {
+      passwordId_sharedWithId: {
+        passwordId,
+        sharedWithId: userId,
+      },
+    },
+    select: { accessLevel: true },
+  });
+
+  if (!share?.accessLevel || share.accessLevel === 'FORBIDDEN') return null;
+  return share.accessLevel;
+};
+
 const getPasswordItemAccess = async (password, userId) => {
-  if (!password) return null;
+  if (!password || !userId) return null;
+
+  const levels = [];
+  let isForbiddenOnFolder = false;
 
   if (password.folderId) {
-    const folderAccess = await getFolderAccess(password.folderId, userId);
-    if (folderAccess) return folderAccess;
+    const [folderAccess, folderPerm, folderRow] = await Promise.all([
+      getFolderAccess(password.folderId, userId),
+      prisma.folderPermission.findUnique({
+        where: {
+          folderId_userId: {
+            folderId: password.folderId,
+            userId,
+          },
+        },
+        select: { accessLevel: true },
+      }),
+      prisma.folder.findUnique({
+        where: { id: password.folderId },
+        select: { blockedUserIds: true },
+      }),
+    ]);
+
+    if (folderAccess === 'ADMINISTRATOR') return 'ADMINISTRATOR';
+
+    const blockedIds = Array.isArray(folderRow?.blockedUserIds)
+      ? folderRow.blockedUserIds
+      : [];
+    if (folderPerm?.accessLevel === 'FORBIDDEN' || blockedIds.includes(userId)) {
+      isForbiddenOnFolder = true;
+    }
+
+    if (folderAccess) levels.push(folderAccess);
   }
 
-  if (password.vaultId) {
-    return await getVaultAccess(password.vaultId, userId);
+  if (!isForbiddenOnFolder && password.vaultId) {
+    const vaultAccess = await getVaultAccess(password.vaultId, userId);
+    if (vaultAccess) levels.push(vaultAccess);
   }
 
-  return null;
+  if (!isForbiddenOnFolder && password.id) {
+    const shareAccess = await getPasswordShareAccess(password.id, userId);
+    if (shareAccess) levels.push(shareAccess);
+  }
+
+  return getHighestFolderLevel(levels);
 };
 
 const getVaultType = async (vaultId) => {
@@ -264,12 +315,14 @@ const getVaultType = async (vaultId) => {
 };
 
 module.exports = {
+  LEVEL_RANK,
   isAdminUser,
   getUserDepartmentIds,
   getDepartmentIdsWithAncestors,
   getVaultAccess,
   getVaultType,
   getFolderAccess,
+  getPasswordShareAccess,
   getPasswordItemAccess,
   getFolderAuthorizedUserIds,
   getFolderDepartmentMembers,

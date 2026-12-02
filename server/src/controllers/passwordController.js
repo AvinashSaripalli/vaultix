@@ -548,6 +548,7 @@ const getPasswordsByVault = async (req, res) => {
             select: {
               id: true,
               sharedWithId: true,
+              accessLevel: true,
               sharedWith: {
                 select: { id: true, fullName: true, email: true },
               },
@@ -625,6 +626,7 @@ const getPasswordsByVault = async (req, res) => {
               select: {
                 id: true,
                 sharedWithId: true,
+                accessLevel: true,
                 sharedWith: {
                   select: { id: true, fullName: true, email: true },
                 },
@@ -672,6 +674,7 @@ const getPasswordById = async (req, res) => {
           select: {
             id: true,
             sharedWithId: true,
+            accessLevel: true,
             sharedWith: {
               select: { id: true, fullName: true, email: true },
             },
@@ -871,6 +874,14 @@ const updatePassword = async (req, res) => {
     }
 
     const vaultType = await getVaultType(existingPassword.vaultId);
+    if (vaultType === 'PERSONAL') {
+      const vaultAccess = await getVaultAccess(existingPassword.vaultId, req.user.id);
+      if (vaultAccess !== 'ADMINISTRATOR') {
+        return res.status(403).json({
+          message: 'Only the personal vault owner can modify personal vault items',
+        });
+      }
+    }
 
     const updatedPassword = await prisma.$transaction(async (tx) => {
       // Archive current version to revision history before applying changes
@@ -932,6 +943,33 @@ const updatePassword = async (req, res) => {
           },
         },
       });
+
+      if (wrappedKeys && typeof wrappedKeys === 'object') {
+        const existingShares = await tx.passwordShare.findMany({
+          where: { passwordId: req.params.id },
+          select: { id: true, sharedWithId: true },
+        });
+        for (const share of existingShares) {
+          const recipientWrappedKey = wrappedKeys[share.sharedWithId];
+          if (recipientWrappedKey) {
+            await tx.passwordShare.update({
+              where: { id: share.id },
+              data: {
+                encryptedItemKey: recipientWrappedKey,
+                ...(encryptedPassword !== undefined && {
+                  reEncryptedPassword: encryptedPassword || null,
+                }),
+                ...(encryptedNote !== undefined && {
+                  reEncryptedNote: encryptedNote || null,
+                }),
+                ...(encryptedFields !== undefined && {
+                  reEncryptedFields: encryptedFields || null,
+                }),
+              },
+            });
+          }
+        }
+      }
 
       const isFolderChanged = existingPassword.folderId !== updated.folderId;
       const isNameChanged = Boolean(existingPassword.name && updated.name && existingPassword.name !== updated.name);

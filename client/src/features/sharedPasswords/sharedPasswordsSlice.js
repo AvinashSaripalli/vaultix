@@ -48,7 +48,7 @@ export const fetchPasswordShares = createAsyncThunk(
 
 export const sharePasswordToUser = createAsyncThunk(
   'sharedPasswords/sharePasswordToUser',
-  async ({ passwordId, userId, password }, thunkAPI) => {
+  async ({ passwordId, userId, password, accessLevel = 'READ_ONLY' }, thunkAPI) => {
     try {
       const state = thunkAPI.getState();
       const masterPassword =
@@ -193,6 +193,7 @@ export const sharePasswordToUser = createAsyncThunk(
 
       const response = await api.post(`/password-shares/${passwordId}/share`, {
         userId,
+        accessLevel,
         encryptedItemKey,
         reEncryptedPassword,
         reEncryptedNote,
@@ -203,6 +204,22 @@ export const sharePasswordToUser = createAsyncThunk(
     } catch (error) {
       return thunkAPI.rejectWithValue(
         error.response?.data?.message || 'Failed to share password'
+      );
+    }
+  }
+);
+
+export const updatePasswordSharePermission = createAsyncThunk(
+  'sharedPasswords/updatePasswordSharePermission',
+  async ({ shareId, accessLevel }, thunkAPI) => {
+    try {
+      const response = await api.patch(`/password-shares/${shareId}`, {
+        accessLevel,
+      });
+      return response.data;
+    } catch (error) {
+      return thunkAPI.rejectWithValue(
+        error.response?.data?.message || 'Failed to update share permission'
       );
     }
   }

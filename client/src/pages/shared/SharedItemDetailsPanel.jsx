@@ -15,9 +15,11 @@ import {
   Building2,
   Folder,
   UserCheck,
+  Pencil,
 } from 'lucide-react';
 import ItemServiceIcon from '../../components/common/ItemServiceIcon';
 import ItemTypeBadge from '../../components/myVault/ItemTypeBadge';
+import { getShareAccessMeta, canEditWithAccess } from '../../utils/shareAccessLevels';
 import {
   CUSTOM_FIELDS_KEY,
   TYPE_FIELDS,
@@ -36,6 +38,7 @@ export default function SharedItemDetailsPanel({
   isDecrypting = false,
   onCopy,
   onLeaveShare,
+  onEditItem,
   onBack,
   onRequestDecrypt,
 }) {
@@ -66,6 +69,13 @@ export default function SharedItemDetailsPanel({
     Boolean(passwordEntry.folderId) ||
     Boolean(passwordEntry.folder);
   const folderName = passwordEntry.folder?.name;
+  const effectiveAccess =
+    item.effectiveAccess ||
+    passwordEntry.effectiveAccess ||
+    item.accessLevel ||
+    (isAutofillOnly ? 'READ_ONLY' : 'READ_WRITE');
+  const accessMeta = getShareAccessMeta(effectiveAccess);
+  const canEdit = canEditWithAccess(effectiveAccess) && isCompany && Boolean(onEditItem);
 
   const formatDate = (dateStr) => {
     if (!dateStr) return 'Recently';
@@ -106,9 +116,9 @@ export default function SharedItemDetailsPanel({
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 px-2 py-0.5 rounded-md shrink-0 w-fit">
-          <ShieldCheck size={12} className="text-emerald-500" />
-          <span>Direct Access • Zero-Knowledge E2EE</span>
+        <div className={`flex items-center gap-1.5 text-[11px] font-semibold border px-2 py-0.5 rounded-md shrink-0 w-fit ${accessMeta.badgeClass}`}>
+          <ShieldCheck size={12} />
+          <span>{accessMeta.shortLabel} • Zero-Knowledge E2EE</span>
         </div>
       </div>
     );
@@ -247,6 +257,9 @@ export default function SharedItemDetailsPanel({
                   {passwordEntry.name || 'Untitled Credential'}
                 </h2>
                 <ItemTypeBadge type={itemType} />
+                <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold border shrink-0 ${accessMeta.badgeClass}`}>
+                  {accessMeta.shortLabel}
+                </span>
                 {isAutofillOnly && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 text-amber-800 px-2.5 py-0.5 text-xs font-semibold dark:bg-amber-950/50 dark:text-amber-300 border border-amber-200 dark:border-amber-800/70 shrink-0">
                     <Lock size={11} />
@@ -260,6 +273,17 @@ export default function SharedItemDetailsPanel({
             </div>
           </div>
         </div>
+
+        {canEdit && (
+          <button
+            type="button"
+            onClick={() => onEditItem(item, decrypted)}
+            className="h-9 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-750 text-xs font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 shrink-0 transition shadow-2xs cursor-pointer"
+          >
+            <Pencil size={13} />
+            <span>Edit</span>
+          </button>
+        )}
       </div>
 
       {/* Origin & Security Context Banner */}

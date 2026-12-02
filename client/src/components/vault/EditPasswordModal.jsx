@@ -311,6 +311,19 @@ function EditPasswordModal() {
           currentFolder?.permissions || []
         );
 
+        // Preserve access for any direct item-share recipients so their wrapped key stays current.
+        if (selectedPassword?.id) {
+          try {
+            const sharesRes = await api.get(`/password-shares/${selectedPassword.id}/shares`);
+            for (const s of sharesRes.data || []) {
+              const sid = s.sharedWithId || s.sharedWith?.id;
+              if (sid && !recipientIds.includes(sid)) recipientIds.push(sid);
+            }
+          } catch {
+            // Skip if caller cannot list shares or endpoint is unavailable
+          }
+        }
+
         const wrapped = await wrapItemKeysForUsers(aesKeyJwk, recipientIds);
         Object.assign(wrappedKeys, wrapped);
 

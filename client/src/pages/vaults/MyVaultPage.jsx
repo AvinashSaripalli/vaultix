@@ -295,13 +295,14 @@ function MyVaultPage() {
     setShareModalOpen(true);
   };
 
-  const handleSharePassword = async (userId) => {
+  const handleSharePassword = async (userId, accessLevel = 'READ_ONLY') => {
     if (!selectedPassword) return false;
 
     const result = await dispatch(
       sharePasswordToUser({
         passwordId: selectedPassword.id,
         userId,
+        accessLevel,
         password: selectedPassword,
       })
     );

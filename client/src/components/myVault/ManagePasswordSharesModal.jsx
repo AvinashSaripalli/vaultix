@@ -2,10 +2,13 @@ import { useEffect, useState } from 'react';
 import { Trash2, X } from 'lucide-react';
 import api from '../../services/api';
 import ModalPortal, { ModalBackdrop } from '../common/ModalPortal';
+import { SHARE_ACCESS_LEVELS, getShareAccessMeta } from '../../utils/shareAccessLevels';
+import { showToast } from '../../utils/toast';
 
 function ManagePasswordSharesModal({ open, password, onClose, onRemoveShare }) {
   const [shares, setShares] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [updatingShareId, setUpdatingShareId] = useState(null);
 
   useEffect(() => {
     if (!open || !password?.id) return;
@@ -43,6 +46,28 @@ function ManagePasswordSharesModal({ open, password, onClose, onRemoveShare }) {
     }
   };
 
+  const handleUpdateAccess = async (share, accessLevel) => {
+    if (!share?.id || share.accessLevel === accessLevel) return;
+    try {
+      setUpdatingShareId(share.id);
+      const res = await api.patch(`/password-shares/${share.id}`, { accessLevel });
+      setShares((prev) =>
+        prev.map((item) =>
+          item.id === share.id ? { ...item, ...(res.data || {}), accessLevel } : item
+        )
+      );
+      showToast(
+        `Updated access to ${getShareAccessMeta(accessLevel).shortLabel}`,
+        'success'
+      );
+    } catch (err) {
+      console.error('Failed to update share permission:', err);
+      showToast(err.response?.data?.message || 'Failed to update share permission', 'error');
+    } finally {
+      setUpdatingShareId(null);
+    }
+  };
+
   if (!open) return null;
 
   return (
@@ -71,28 +96,51 @@ function ManagePasswordSharesModal({ open, password, onClose, onRemoveShare }) {
           <p className="text-sm text-slate-500 dark:text-slate-400">No users have access.</p>
         ) : (
           <div className="space-y-3">
-            {shares.map((share) => (
-              <div
-                key={share.id}
-                className="flex items-center justify-between rounded-xl border border-slate-200 p-3 dark:border-slate-600"
-              >
-                <div>
-                  <p className="font-medium text-slate-900 dark:text-slate-100">
-                    {share.sharedWith?.fullName}
-                  </p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    {share.sharedWith?.email}
-                  </p>
-                </div>
-
-                <button
-                  onClick={() => handleRemove(share.id)}
-                  className="p-2 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 dark:bg-red-900/20 dark:text-red-400 dark:hover:bg-red-900/40"
+            {shares.map((share) => {
+              const shareAccess = share.accessLevel || 'READ_ONLY';
+              const meta = getShareAccessMeta(shareAccess);
+              return (
+                <div
+                  key={share.id}
+                  className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 p-3 dark:border-slate-600"
                 >
-                  <Trash2 size={16} />
-                </button>
-              </div>
-            ))}
+                  <div className="min-w-0">
+                    <p className="font-medium text-slate-900 dark:text-slate-100 truncate">
+                      {share.sharedWith?.fullName}
+                    </p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                      {share.sharedWith?.email}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <select
+                      value={shareAccess}
+                      disabled={updatingShareId === share.id}
+                      onChange={(e) => handleUpdateAccess(share, e.target.value)}
+                      aria-label={`Change access level for ${share.sharedWith?.fullName || 'user'}`}
+                      className={`text-xs font-semibold px-2.5 py-1.5 rounded-lg border outline-none cursor-pointer disabled:opacity-60 ${meta.badgeClass}`}
+                    >
+                      {SHARE_ACCESS_LEVELS.map((opt) => (
+                        <option
+                          key={opt.value}
+                          value={opt.value}
+                          className="bg-white text-slate-800 dark:bg-slate-800 dark:text-slate-100"
+                        >
+                          {opt.shortLabel}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      onClick={() => handleRemove(share.id)}
+                      className="p-2 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 dark:bg-red-900/20 dark:text-red-400 dark:hover:bg-red-900/40"
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
       </div>

@@ -388,7 +388,7 @@ function PasswordDetailsPanel({ onShareVault, onAddLogin, onBackToList }) {
     return { rsaPrivateKey };
   };
 
-  const handleShareSubmit = async (userId) => {
+  const handleShareSubmit = async (userId, accessLevel = 'READ_ONLY') => {
     if (!selectedPasswordForShare) return false;
     try {
       setSharingLoading(true);
@@ -398,6 +398,7 @@ function PasswordDetailsPanel({ onShareVault, onAddLogin, onBackToList }) {
         sharePasswordToUser({
           passwordId: selectedPasswordForShare.id,
           userId,
+          accessLevel,
           password: selectedPasswordForShare,
         })
       );
