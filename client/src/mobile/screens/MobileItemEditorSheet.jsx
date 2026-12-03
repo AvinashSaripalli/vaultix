@@ -37,6 +37,7 @@ import { getWrapRecipients, wrapItemKeysForUsers } from '../../utils/keyWrapping
 import { generatePassword } from '../../utils/passwordGenerator';
 import { estimateStrength, checkBreachedPassword } from '../../utils/breachCheck';
 import { isPasswordAtRisk } from '../../utils/passwordRisk';
+import { buildDisplayMeta } from '../../utils/displayMeta';
 import {
   ITEM_TYPES,
   emptyTypeFields,
@@ -372,6 +373,7 @@ export default function MobileItemEditorSheet({
           encryptedPassword,
           encryptedNote,
           encryptedFields,
+          displayMeta: buildDisplayMeta(itemType, fieldsPayload, login),
           wrappedKeys,
           folderId: targetFolderId,
           tags,
@@ -467,6 +469,7 @@ export default function MobileItemEditorSheet({
         encryptedPassword,
         encryptedNote,
         encryptedFields,
+        displayMeta: buildDisplayMeta(itemType, fieldsPayload, login),
         wrappedKeys: Object.keys(wrappedKeys).length > 0 ? wrappedKeys : null,
         url: isLogin ? url.trim() : '',
         vaultId: selectedVault?.id,

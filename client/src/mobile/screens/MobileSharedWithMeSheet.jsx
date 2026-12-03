@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { Share2, Search, X, Copy, Check, Eye, EyeOff, RefreshCw, KeyRound, ExternalLink, ShieldCheck } from 'lucide-react';
+import { Share2, Search, X, Copy, Check, Eye, EyeOff, RefreshCw, KeyRound, ExternalLink, ShieldCheck, Lock } from 'lucide-react';
 import { fetchSharedWithMe } from '../../features/sharedPasswords/sharedPasswordsSlice';
 import {
   rsaDecrypt,
@@ -10,6 +10,7 @@ import {
 } from '../../utils/crypto';
 import { secureCopyText } from '../../utils/clipboard';
 import { hapticMedium, hapticSuccess, hapticLight } from '../../utils/haptics';
+import { formatDisplaySubtitle, getAutofillOnlyFieldRows } from '../../utils/displayMeta';
 import ItemServiceIcon from '../../components/common/ItemServiceIcon';
 
 export default function MobileSharedWithMeSheet({ isOpen, onClose }) {
@@ -155,56 +156,87 @@ export default function MobileSharedWithMeSheet({ isOpen, onClose }) {
 
             {/* Credential Inset Card */}
             <div className="rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 divide-y divide-slate-200 dark:divide-slate-800/80 overflow-hidden shadow-xs">
-              {/* Username */}
-              <div className="p-3.5 flex items-center justify-between">
-                <div>
-                  <span className="text-[10px] font-bold uppercase text-slate-400 block">Username / Email</span>
-                  <p className="text-xs font-mono font-bold text-slate-900 dark:text-white mt-0.5">
-                    {selectedShare.password?.login || '—'}
-                  </p>
-                </div>
-                {selectedShare.password?.login && (
-                  <button
-                    type="button"
-                    onClick={() => handleCopy('login', selectedShare.password.login, 'Username')}
-                    className="px-2.5 py-1 rounded-lg text-xs font-bold bg-white dark:bg-slate-800 text-indigo-600 border border-slate-200 dark:border-slate-700"
-                  >
-                    {copiedField === 'login' ? <Check size={12} /> : <Copy size={12} />}
-                  </button>
-                )}
-              </div>
-
-              {/* Password */}
-              <div className="p-3.5 flex items-center justify-between">
-                <div>
-                  <span className="text-[10px] font-bold uppercase text-slate-400 block">Password</span>
-                  <p className="text-xs font-mono font-bold text-slate-900 dark:text-white tracking-wider mt-0.5 select-all">
-                    {!isSelectedAutofillOnly && revealed ? activeDecrypted?.password || '••••••••••••' : '••••••••••••••••'}
-                  </p>
-                </div>
-                {isSelectedAutofillOnly ? (
-                  <span className="px-2 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800/60 text-[10px] font-bold shrink-0">
-                    Autofill Only
-                  </span>
-                ) : (
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => setRevealed(!revealed)}
-                      className="p-1.5 rounded-lg bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700"
-                    >
-                      {revealed ? <EyeOff size={14} /> : <Eye size={14} />}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleCopy('password', activeDecrypted?.password, 'Password')}
-                      className="px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-600 text-white shadow-xs"
-                    >
-                      {copiedField === 'password' ? <Check size={12} /> : <Copy size={12} />}
-                    </button>
+              {isSelectedAutofillOnly && selectedShare.password?.type && selectedShare.password.type !== 'LOGIN' ? (
+                getAutofillOnlyFieldRows(selectedShare.password.type, selectedShare.password.displayMeta).map((row) => (
+                  <div key={row.key} className="p-3.5 flex items-center justify-between gap-3">
+                    <div className="min-w-0 flex-1">
+                      <span className="text-[10px] font-bold uppercase text-slate-400 block">{row.label}</span>
+                      <p
+                        className={`text-xs mt-0.5 truncate ${
+                          row.status === 'visible'
+                            ? 'font-semibold text-slate-900 dark:text-white'
+                            : 'font-mono font-bold text-slate-500 dark:text-slate-400'
+                        }`}
+                      >
+                        {row.value}
+                      </p>
+                    </div>
+                    {row.status === 'visible' ? (
+                      <span className="px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 text-[10px] font-bold shrink-0">
+                        Shared Info
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800/60 text-[10px] font-bold shrink-0">
+                        <Lock size={10} />
+                        {row.status === 'autofill' ? 'Autofill Only' : 'Hidden by Policy'}
+                      </span>
+                    )}
                   </div>
-                )}
-              </div>
+                ))
+              ) : (
+                <>
+                  {/* Username */}
+                  <div className="p-3.5 flex items-center justify-between">
+                    <div>
+                      <span className="text-[10px] font-bold uppercase text-slate-400 block">Username / Email</span>
+                      <p className="text-xs font-mono font-bold text-slate-900 dark:text-white mt-0.5">
+                        {selectedShare.password?.login || '—'}
+                      </p>
+                    </div>
+                    {selectedShare.password?.login && (
+                      <button
+                        type="button"
+                        onClick={() => handleCopy('login', selectedShare.password.login, 'Username')}
+                        className="px-2.5 py-1 rounded-lg text-xs font-bold bg-white dark:bg-slate-800 text-indigo-600 border border-slate-200 dark:border-slate-700"
+                      >
+                        {copiedField === 'login' ? <Check size={12} /> : <Copy size={12} />}
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Password */}
+                  <div className="p-3.5 flex items-center justify-between">
+                    <div>
+                      <span className="text-[10px] font-bold uppercase text-slate-400 block">Password</span>
+                      <p className="text-xs font-mono font-bold text-slate-900 dark:text-white tracking-wider mt-0.5 select-all">
+                        {!isSelectedAutofillOnly && revealed ? activeDecrypted?.password || '••••••••••••' : '••••••••••••••••'}
+                      </p>
+                    </div>
+                    {isSelectedAutofillOnly ? (
+                      <span className="px-2 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800/60 text-[10px] font-bold shrink-0">
+                        Autofill Only
+                      </span>
+                    ) : (
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setRevealed(!revealed)}
+                          className="p-1.5 rounded-lg bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700"
+                        >
+                          {revealed ? <EyeOff size={14} /> : <Eye size={14} />}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleCopy('password', activeDecrypted?.password, 'Password')}
+                          className="px-2.5 py-1 rounded-lg text-xs font-bold bg-indigo-600 text-white shadow-xs"
+                        >
+                          {copiedField === 'password' ? <Check size={12} /> : <Copy size={12} />}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
 
               {/* URL */}
               {selectedShare.password?.url && (
@@ -277,6 +309,9 @@ export default function MobileSharedWithMeSheet({ isOpen, onClose }) {
                         <h4 className="text-xs font-bold text-slate-900 dark:text-white truncate">
                           {item.password?.name}
                         </h4>
+                        <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                          {formatDisplaySubtitle(item.password?.type, item.password, decryptedMap[item.id]?.fields)}
+                        </p>
                         <p className="text-[10px] text-slate-400 truncate">
                           From: <span className="text-slate-700 dark:text-slate-300 font-semibold">{item.sharedBy?.fullName}</span>
                         </p>

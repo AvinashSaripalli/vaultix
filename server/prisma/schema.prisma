@@ -161,6 +161,7 @@ model PasswordEntry {
   encryptedPassword String          @default("")
   encryptedFields   String?
   encryptedNote     String?
+  displayMeta       Json?
   wrappedKeys       Json?
   url               String?
   colorTag          String?

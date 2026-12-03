@@ -20,6 +20,7 @@ router.get('/:id/revisions', passwordController.getPasswordRevisions);
 router.post('/:id/revisions/:revisionId/restore', passwordController.restorePasswordRevision);
 router.get('/:id/activity', passwordController.getPasswordActivity);
 router.put('/:id', passwordController.updatePassword);
+router.patch('/:id/display-meta', passwordController.updatePasswordDisplayMeta);
 router.delete('/:id', passwordController.deletePassword);
 router.post('/:id/restore', passwordController.restorePassword);
 router.delete('/:id/purge', passwordController.purgePassword);

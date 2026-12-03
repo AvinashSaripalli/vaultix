@@ -14,6 +14,7 @@ import { getWrapRecipients, wrapItemKeysForUsers } from '../../utils/keyWrapping
 import { generatePassword } from '../../utils/passwordGenerator';
 import { estimateStrength, checkBreachedPassword } from '../../utils/breachCheck';
 import { isPasswordAtRisk } from '../../utils/passwordRisk';
+import { buildDisplayMeta } from '../../utils/displayMeta';
 import {
   ITEM_TYPES,
   TYPE_FIELDS,
@@ -237,6 +238,7 @@ function AddMyVaultPasswordModal({
         encryptedPassword,
         encryptedNote,
         encryptedFields,
+        displayMeta: buildDisplayMeta(formData.type, fieldsPayload, formData.login),
         wrappedKeys,
         tags: formData.tags,
         isSensitive: formData.isSensitive,

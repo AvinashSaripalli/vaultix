@@ -20,6 +20,7 @@ import {
 import { getWrapRecipients, wrapItemKeysForUsers } from '../../utils/keyWrapping';
 import { estimateStrength, checkBreachedPassword } from '../../utils/breachCheck';
 import { isPasswordOld, isPasswordAtRisk } from '../../utils/passwordRisk';
+import { buildDisplayMeta } from '../../utils/displayMeta';
 import {
   ITEM_TYPES,
   TYPE_FIELDS,
@@ -317,6 +318,7 @@ function EditMyVaultPasswordModal({
         encryptedPassword,
         encryptedNote,
         encryptedFields,
+        displayMeta: buildDisplayMeta(formData.type, fieldsPayload, formData.login),
         wrappedKeys,
         tags: formData.tags,
         isSensitive: formData.isSensitive,

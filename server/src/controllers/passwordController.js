@@ -12,6 +12,7 @@ const {
 const generateId = require('../utils/generateId');
 const createNotification = require('../utils/createNotification');
 const { VALID_ITEM_TYPES, validateItemFields, validateLoginForType } = require('../utils/itemFieldSchemas');
+const { sanitizeDisplayMeta } = require('../utils/displayMeta');
 const { getVaultPolicy, validateAgainstPolicy } = require('../utils/vaultPolicy');
 const { getEffectiveOrganizationPolicy } = require('../utils/organizationPolicy');
 const { computeChangeSummary, archivePasswordRevision } = require('../utils/revisionHelper');
@@ -186,6 +187,7 @@ const createPassword = async (req, res) => {
       encryptedPassword,
       encryptedNote,
       encryptedFields,
+      displayMeta,
       url,
       colorTag,
       vaultId,
@@ -303,6 +305,7 @@ const createPassword = async (req, res) => {
           encryptedPassword: encryptedPassword || '',
           encryptedNote,
           encryptedFields: encryptedFields || null,
+          displayMeta: sanitizeDisplayMeta(itemtype, displayMeta),
           url,
           colorTag,
           vaultId,
@@ -773,6 +776,7 @@ const updatePassword = async (req, res) => {
       encryptedPassword,
       encryptedNote,
       encryptedFields,
+      displayMeta,
       url,
       colorTag,
       folderId,
@@ -902,6 +906,9 @@ const updatePassword = async (req, res) => {
           encryptedPassword,
           encryptedNote,
           encryptedFields: encryptedFields !== undefined ? encryptedFields || null : undefined,
+          ...(displayMeta !== undefined && {
+            displayMeta: sanitizeDisplayMeta(effectiveType, displayMeta),
+          }),
           url,
           colorTag,
           folderId: folderId === undefined ? undefined : folderId,
@@ -2094,11 +2101,56 @@ const restorePasswordRevision = async (req, res) => {
   }
 };
 
+const updatePasswordDisplayMeta = async (req, res) => {
+  try {
+    const existingPassword = await prisma.passwordEntry.findUnique({
+      where: { id: req.params.id },
+      select: {
+        id: true,
+        type: true,
+        vaultId: true,
+        folderId: true,
+        deletedAt: true,
+      },
+    });
+
+    if (!existingPassword || existingPassword.deletedAt) {
+      return res.status(404).json({ message: 'Password not found' });
+    }
+
+    if (await isUnauthorizedPersonalVaultMutation(existingPassword, req.user.id)) {
+      return res.status(403).json({ message: 'Access denied' });
+    }
+
+    const access = await getPasswordItemAccess(existingPassword, req.user.id);
+    if (
+      !access ||
+      !['ADMINISTRATOR', 'READ_WRITE', 'FULL_ACCESS'].includes(access)
+    ) {
+      return res.status(403).json({ message: 'Access denied' });
+    }
+
+    const sanitized = sanitizeDisplayMeta(existingPassword.type, req.body?.displayMeta);
+
+    const updated = await prisma.passwordEntry.update({
+      where: { id: existingPassword.id },
+      data: { displayMeta: sanitized },
+      select: { id: true, displayMeta: true },
+    });
+
+    res.json(updated);
+  } catch (error) {
+    console.error('Update displayMeta error:', error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
+
 module.exports = {
   createPassword,
   getPasswordsByVault,
   getPasswordById,
   updatePassword,
+  updatePasswordDisplayMeta,
   deletePassword,
   restorePassword,
   purgePassword,

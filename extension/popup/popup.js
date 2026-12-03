@@ -838,32 +838,36 @@ function itemRow(cred, isMatch) {
   const loginLine = document.createElement('div');
   loginLine.className = 'login';
   if (cred.type === 'BANK_ACCOUNT') {
-    const details = canViewSecrets
-      ? [
-          cred.fields?.accountHolder,
-          cred.fields?.customerId ? `ID: ${cred.fields.customerId}` : (cred.login ? `ID: ${cred.login}` : ''),
-          cred.fields?.accountNumber ? `A/C: ••••${String(cred.fields.accountNumber).slice(-4)}` : '',
-        ].filter(Boolean)
-      : [
-          cred.fields?.accountHolder,
-          cred.login ? `ID: ${cred.login}` : '',
-        ].filter(Boolean);
+    const dm = cred.displayMeta || {};
+    const custId = cred.fields?.customerId || dm.customerId || cred.login;
+    const acLast4 = cred.fields?.accountNumber
+      ? String(cred.fields.accountNumber).slice(-4)
+      : (dm.last4 || '');
+    const details = [
+      cred.fields?.accountHolder,
+      custId ? `ID: ${custId}` : '',
+      acLast4 ? `A/C: ••••${acLast4}` : '',
+    ].filter(Boolean);
     loginLine.textContent = details.length ? details.join(' • ') : (cred.login || 'Bank Account');
   } else if (cred.type === 'CARD') {
-    const cardLast4 = canViewSecrets && cred.fields?.cardNumber
-      ? `•••• ${String(cred.fields.cardNumber).slice(-4)}`
-      : '';
+    const dm = cred.displayMeta || {};
+    const rawLast4 = cred.fields?.cardNumber
+      ? String(cred.fields.cardNumber).replace(/\D/g, '').slice(-4)
+      : (dm.last4 || '');
+    const cardLast4 = rawLast4 ? `•••• ${rawLast4}` : '';
+    const cardholder = cred.fields?.cardholderName || dm.cardholderName || '';
+    const brand = cred.fields?.brand || dm.brand || '';
     const details = canViewSecrets
       ? [
-          cred.fields?.cardholderName,
-          cred.fields?.brand,
+          cardholder,
+          brand,
           cardLast4,
           cred.fields?.expiry,
         ].filter(Boolean)
       : [
-          cred.fields?.cardholderName,
-          cred.fields?.brand,
-          'Card (Secrets Hidden)',
+          cardholder,
+          brand,
+          cardLast4 || 'Card (Secrets Hidden)',
         ].filter(Boolean);
     loginLine.textContent = details.length ? details.join(' • ') : (cred.login || 'Payment Card');
   } else {

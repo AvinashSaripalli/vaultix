@@ -6,6 +6,7 @@ import ItemDetailsPanel from './ItemDetailsPanel';
 import ItemServiceIcon from '../common/ItemServiceIcon';
 import { hapticLight } from '../../utils/haptics';
 import { getItemTypeMeta } from '../../utils/itemTypes';
+import { formatDisplaySubtitle } from '../../utils/displayMeta';
 
 function MyVaultPasswordWorkspace({
   loading,
@@ -160,7 +161,7 @@ function MyVaultPasswordWorkspace({
                           <p className="text-xs text-slate-500 font-medium truncate dark:text-slate-400 min-w-0">
                             {group.items.length > 1
                               ? `${group.items.length} accounts`
-                              : firstItem?.login || (firstItem?.type === 'CARD' ? 'Card details' : meta.label)}
+                              : formatDisplaySubtitle(firstItem?.type, firstItem) || meta.label}
                           </p>
                         </div>
                       </div>

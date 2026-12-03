@@ -10,6 +10,7 @@ import ItemTypeBadge from '../myVault/ItemTypeBadge';
 import ItemServiceIcon from '../common/ItemServiceIcon';
 import { hapticLight } from '../../utils/haptics';
 import { getItemTypeMeta } from '../../utils/itemTypes';
+import { formatDisplaySubtitle } from '../../utils/displayMeta';
 
 function getPaginationItems(current, total) {
   if (total <= 5) {
@@ -200,7 +201,7 @@ function PasswordListPanel() {
                     <span className="text-xs text-slate-500 dark:text-slate-400 font-medium truncate min-w-0">
                       {group.items.length > 1
                         ? `${group.items.length} accounts`
-                        : firstItem?.login || (firstItem?.type === 'CARD' ? 'Card details' : meta.label)}
+                        : formatDisplaySubtitle(firstItem?.type, firstItem) || meta.label}
                     </span>
                     {!selectedFolderId && (
                       <span

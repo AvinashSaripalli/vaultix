@@ -26,6 +26,7 @@ import {
 import ItemServiceIcon from '../../components/common/ItemServiceIcon';
 import { hapticMedium, hapticLight } from '../../utils/haptics';
 import { parseCustomFields, CUSTOM_FIELDS_KEY } from '../../utils/itemTypes';
+import { getAutofillOnlyFieldRows } from '../../utils/displayMeta';
 import api from '../../services/api';
 
 export default function MobileItemDetailSheet({
@@ -367,19 +368,35 @@ export default function MobileItemDetailSheet({
 
         {/* Restricted non-LOGIN details */}
         {isAutofillOnly && itemType !== 'LOGIN' && (
-          <div className="rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-4 flex items-center justify-between gap-3">
-            <div>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
-                Sensitive Item Data
-              </span>
-              <p className="text-xs font-mono text-slate-500 dark:text-slate-400 mt-0.5">
-                ••••••••••••••••
-              </p>
-            </div>
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800/60 text-[10px] font-bold shrink-0">
-              <Lock size={11} />
-              <span>Hidden by Policy</span>
-            </span>
+          <div className="rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 divide-y divide-slate-200 dark:divide-slate-800/80 overflow-hidden">
+            {getAutofillOnlyFieldRows(itemType, item.displayMeta).map((row) => (
+              <div key={row.key} className="p-3.5 flex items-center justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                    {row.label}
+                  </span>
+                  <p
+                    className={`text-xs mt-0.5 truncate ${
+                      row.status === 'visible'
+                        ? 'font-semibold text-slate-800 dark:text-slate-100'
+                        : 'font-mono text-slate-500 dark:text-slate-400'
+                    }`}
+                  >
+                    {row.value}
+                  </p>
+                </div>
+                {row.status === 'visible' ? (
+                  <span className="px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 text-[10px] font-bold shrink-0">
+                    Shared Info
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800/60 text-[10px] font-bold shrink-0">
+                    <Lock size={11} />
+                    <span>{row.status === 'autofill' ? 'Autofill Only' : 'Hidden by Policy'}</span>
+                  </span>
+                )}
+              </div>
+            ))}
           </div>
         )}
 

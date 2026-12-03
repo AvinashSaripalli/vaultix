@@ -30,6 +30,7 @@ import {
   decryptPrivateKey,
 } from '../../utils/crypto';
 import { getItemTypeMeta } from '../../utils/itemTypes';
+import { formatDisplaySubtitle } from '../../utils/displayMeta';
 import { secureCopyText } from '../../utils/clipboard';
 import { showToast } from '../../utils/toast';
 import { hapticLight } from '../../utils/haptics';
@@ -516,7 +517,7 @@ function SharedWithMePage() {
 
                               {/* Line 2: Login or Account details (Full width, no premature truncation) */}
                               <div className="text-xs text-slate-500 dark:text-slate-400 font-medium truncate mt-0.5 min-w-0">
-                                {pwd.login || (pwd.type === 'CARD' ? 'Card details' : meta.label)}
+                                {formatDisplaySubtitle(pwd?.type, pwd, decryptedData[item.id]?.fields) || meta.label}
                               </div>
 
                               {/* Line 3: Origin & Folder breadcrumb & Shared By */}

@@ -25,6 +25,7 @@ import {
   serializeCustomFields,
 } from '../../utils/itemTypes';
 import { notifyVaultMutated } from '../../utils/vaultSync';
+import { buildDisplayMeta } from '../../utils/displayMeta';
 import { showToast } from '../../utils/toast';
 
 function EditSharedItemModal({ open, item, decrypted, onClose, onSaved }) {
@@ -180,6 +181,7 @@ function EditSharedItemModal({ open, item, decrypted, onClose, onSaved }) {
         encryptedPassword,
         encryptedNote,
         encryptedFields,
+        displayMeta: buildDisplayMeta(formData.type, fieldsPayload, formData.login),
         wrappedKeys: Object.keys(wrappedKeys).length > 0 ? wrappedKeys : null,
         url: formData.url,
         folderId: passwordEntry.folderId,

@@ -1,6 +1,7 @@
 const prisma = require('../config/prisma');
 const generateId = require('../utils/generateId');
 const { VALID_ITEM_TYPES, validateItemFields, validateLoginForType } = require('../utils/itemFieldSchemas');
+const { sanitizeDisplayMeta } = require('../utils/displayMeta');
 const { getFolderAccess } = require('../utils/permissions');
 const { getEffectiveOrganizationPolicy } = require('../utils/organizationPolicy');
 const { computeChangeSummary, archivePasswordRevision } = require('../utils/revisionHelper');
@@ -208,6 +209,7 @@ const createMyVaultPassword = async (req, res) => {
       encryptedPassword,
       encryptedNote,
       encryptedFields,
+      displayMeta,
       url,
       colorTag,
       folderId,
@@ -292,6 +294,7 @@ const createMyVaultPassword = async (req, res) => {
           encryptedPassword: encryptedPassword || '',
           encryptedFields,
           encryptedNote,
+          displayMeta: sanitizeDisplayMeta(type, displayMeta),
           wrappedKeys: req.body.wrappedKeys || null,
           url,
           colorTag,
@@ -718,6 +721,7 @@ const updateMyVaultPassword = async (req, res) => {
       encryptedPassword,
       encryptedNote,
       encryptedFields,
+      displayMeta,
       url,
       colorTag,
       folderId,
@@ -849,6 +853,9 @@ const updateMyVaultPassword = async (req, res) => {
           encryptedFields:
             encryptedFields !== undefined ? encryptedFields || null : undefined,
           encryptedNote,
+          ...(displayMeta !== undefined && {
+            displayMeta: sanitizeDisplayMeta(type || password.type, displayMeta),
+          }),
           wrappedKeys: req.body.wrappedKeys !== undefined ? req.body.wrappedKeys : undefined,
           url,
           colorTag,

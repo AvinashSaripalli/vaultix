@@ -43,6 +43,7 @@ import {
   CUSTOM_FIELDS_KEY,
 } from '../../utils/itemTypes';
 import { detectCardNetwork, formatCardNumber } from '../../utils/cardValidation';
+import { buildDisplayMeta } from '../../utils/displayMeta';
 import ItemTypeBadge from './ItemTypeBadge';
 import ItemServiceIcon from '../common/ItemServiceIcon';
 import { hapticLight, hapticMedium } from '../../utils/haptics';
@@ -147,6 +148,17 @@ function PersonalAccountCard({
         setDecryptedPassword(decrypted.password);
         setDecryptedFields(decrypted.fields);
         setDecryptedNote(decrypted.note);
+        if (
+          !item.displayMeta &&
+          item.type &&
+          item.type !== 'LOGIN' &&
+          item.type !== 'SECURE_NOTE'
+        ) {
+          const meta = buildDisplayMeta(item.type, decrypted.fields, item.login);
+          if (meta) {
+            api.patch(`/passwords/${item.id}/display-meta`, { displayMeta: meta }).catch(() => {});
+          }
+        }
       } catch {
         // fall back to on-demand decryption
       }

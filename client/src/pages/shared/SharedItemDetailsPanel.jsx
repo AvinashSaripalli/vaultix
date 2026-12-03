@@ -28,6 +28,7 @@ import {
   maskFieldValue,
   parseCustomFields,
 } from '../../utils/itemTypes';
+import { getAutofillOnlyFieldRows } from '../../utils/displayMeta';
 
 export default function SharedItemDetailsPanel({
   item,
@@ -485,18 +486,27 @@ export default function SharedItemDetailsPanel({
                 />
               )}
 
-              {isAutofillOnly && itemType !== 'LOGIN' && (
-                <DetailRow
-                  label="Sensitive Details"
-                  value="••••••••••••"
-                  action={
-                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 px-2.5 py-1 rounded-lg">
-                      <Lock size={11} />
-                      Hidden by Policy
-                    </span>
-                  }
-                />
-              )}
+              {isAutofillOnly && itemType !== 'LOGIN' &&
+                getAutofillOnlyFieldRows(itemType, passwordEntry.displayMeta).map((row) => (
+                  <DetailRow
+                    key={row.key}
+                    label={row.label}
+                    value={row.value}
+                    isMono={row.status !== 'visible'}
+                    action={
+                      row.status === 'visible' ? (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-700/60 border border-slate-200 dark:border-slate-600 px-2.5 py-1 rounded-lg">
+                          Shared Info
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 px-2.5 py-1 rounded-lg">
+                          <Lock size={11} />
+                          {row.status === 'autofill' ? 'Autofill Only' : 'Hidden by Policy'}
+                        </span>
+                      )
+                    }
+                  />
+                ))}
 
               {/* Dynamic Type-Specific Fields */}
               {!isAutofillOnly && typeFieldDefs.map((field) => {

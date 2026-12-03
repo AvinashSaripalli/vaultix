@@ -17,6 +17,7 @@ import {
 import { getWrapRecipients, wrapItemKeysForUsers } from '../../utils/keyWrapping';
 import { checkBreachedPassword, estimateStrength } from '../../utils/breachCheck';
 import { isPasswordOld, isPasswordAtRisk } from '../../utils/passwordRisk';
+import { buildDisplayMeta } from '../../utils/displayMeta';
 import {
   clearCompanyPasswordEditCache,
   getCompanyPasswordEditCache,
@@ -355,6 +356,7 @@ function EditPasswordModal() {
         encryptedPassword,
         encryptedNote,
         encryptedFields,
+        displayMeta: buildDisplayMeta(formDataPayload.type, fieldsPayload, formDataPayload.login),
         wrappedKeys: Object.keys(wrappedKeys).length > 0 ? wrappedKeys : null,
         url: formDataPayload.url,
         folderId: formDataPayload.folderId,

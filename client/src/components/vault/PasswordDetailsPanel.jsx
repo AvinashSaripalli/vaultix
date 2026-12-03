@@ -39,6 +39,7 @@ import { secureCopyText } from '../../utils/clipboard';
 import { setCompanyPasswordEditCache } from '../../utils/companyPasswordEditCache';
 import { setSessionRsaPrivateKey, setSessionRsaPublicKey } from '../../features/auth/authSlice';
 import { TYPE_FIELDS, isFieldMasked, maskFieldValue, parseCustomFields, CUSTOM_FIELDS_KEY, getItemTypeMeta } from '../../utils/itemTypes';
+import { buildDisplayMeta, getAutofillOnlyFieldRows } from '../../utils/displayMeta';
 import { detectCardNetwork, formatCardNumber } from '../../utils/cardValidation';
 import ItemTypeBadge from '../myVault/ItemTypeBadge';
 import ItemServiceIcon from '../common/ItemServiceIcon';
@@ -436,6 +437,24 @@ function PasswordDetailsPanel({ onShareVault, onAddLogin, onBackToList }) {
         const originalFields = item.encryptedFields
           ? await decryptFieldsWithAesKey(item.encryptedFields, aesKeyJwk)
           : {};
+        if (
+          canEdit &&
+          !item.displayMeta &&
+          item.type &&
+          item.type !== 'LOGIN' &&
+          item.type !== 'SECURE_NOTE'
+        ) {
+          const meta = buildDisplayMeta(item.type, originalFields, item.login);
+          if (meta && token) {
+            api
+              .patch(
+                `/passwords/${item.id}/display-meta`,
+                { displayMeta: meta },
+                { headers: { Authorization: `Bearer ${token}` } }
+              )
+              .catch(() => {});
+          }
+        }
         return { originalPassword, originalNote, originalFields };
       } catch {
         // Typed items store their fields encrypted with the shared item AES key
@@ -1057,16 +1076,26 @@ function PasswordDetailsPanel({ onShareVault, onAddLogin, onBackToList }) {
                         }
                       />
                     )}
-                    <DetailRow
-                      label="Sensitive Details"
-                      value="••••••••••••"
-                      action={
-                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 px-2.5 py-1 rounded-lg">
-                          <Lock size={11} />
-                          Hidden by Policy
-                        </span>
-                      }
-                    />
+                    {getAutofillOnlyFieldRows(item.type, item.displayMeta).map((row) => (
+                      <DetailRow
+                        key={row.key}
+                        label={row.label}
+                        value={row.value}
+                        isMono={row.status !== 'visible'}
+                        action={
+                          row.status === 'visible' ? (
+                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-700/60 border border-slate-200 dark:border-slate-600 px-2.5 py-1 rounded-lg">
+                              Shared Info
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 px-2.5 py-1 rounded-lg">
+                              <Lock size={11} />
+                              {row.status === 'autofill' ? 'Autofill Only' : 'Hidden by Policy'}
+                            </span>
+                          )
+                        }
+                      />
+                    ))}
                   </>
                 ) : (
                   <>

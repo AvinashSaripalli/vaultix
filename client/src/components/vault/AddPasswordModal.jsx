@@ -18,6 +18,7 @@ import { generatePassword } from '../../utils/passwordGenerator';
 import { getWrapRecipients, wrapItemKeysForUsers } from '../../utils/keyWrapping';
 import { checkBreachedPassword, estimateStrength } from '../../utils/breachCheck';
 import { isPasswordAtRisk } from '../../utils/passwordRisk';
+import { buildDisplayMeta } from '../../utils/displayMeta';
 import api from '../../services/api';
 import {
   setSessionRsaPrivateKey,
@@ -345,6 +346,7 @@ function AddPasswordModal({ prefill, prefillName, onPrefillConsumed }) {
           encryptedPassword,
           encryptedNote,
           encryptedFields,
+          displayMeta: buildDisplayMeta(payload.type, fieldsPayload, payload.login),
           wrappedKeys: Object.keys(wrappedKeys).length > 0 ? wrappedKeys : null,
           url: payload.url,
           vaultId: payload.vaultId,

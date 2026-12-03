@@ -596,6 +596,7 @@ async function runSync({ force, verifyMaster, slideActivity }) {
         password,
         totpSecret,
         fields: decryptedFields,
+        displayMeta: entry.displayMeta || null,
         isSensitive: !!entry.isSensitive,
         shared: !!entry.shared,
         canViewSecrets: entry.canViewSecrets !== false,
