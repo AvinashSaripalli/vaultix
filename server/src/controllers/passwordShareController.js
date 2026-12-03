@@ -322,11 +322,6 @@ const removePasswordShare = async (req, res) => {
       return res.status(404).json({ message: 'Share not found' });
     }
 
-    const levelError = validateItemShareAccessLevel(share.password, accessLevel);
-    if (levelError) {
-      return res.status(400).json({ message: levelError });
-    }
-
     const isSelfLeave = req.user.id === share.sharedWithId;
     const isSuperAdmin = req.user.role === 'SUPER_ADMIN';
     const canRemove =
@@ -402,11 +397,6 @@ const getPasswordShares = async (req, res) => {
 
     if (!password) {
       return res.status(404).json({ message: 'Password not found' });
-    }
-
-    const levelError = validateItemShareAccessLevel(password, accessLevel);
-    if (levelError) {
-      return res.status(400).json({ message: levelError });
     }
 
     const canView = await canManagePasswordShares(password, req.user);
