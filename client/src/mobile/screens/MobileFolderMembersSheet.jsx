@@ -350,10 +350,18 @@ export default function MobileFolderMembersSheet({
                   <div className="flex items-center gap-2 shrink-0">
                     <span
                       className={`text-[10px] font-bold px-2 py-0.5 rounded-lg flex items-center gap-1 ${meta.color}`}
-                      title={meta.description}
+                      title={
+                        member.type === 'OWNER' || member.type === 'ADMIN'
+                          ? 'Organization Super Admin — full access to all folders; cannot be removed'
+                          : meta.description
+                      }
                     >
                       <IconComp size={11} />
-                      <span>{meta.shortLabel}</span>
+                      <span>
+                        {member.type === 'OWNER' || member.type === 'ADMIN'
+                          ? 'Super Admin'
+                          : meta.shortLabel}
+                      </span>
                     </span>
 
                     {member.canRevoke && (

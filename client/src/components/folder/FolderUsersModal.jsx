@@ -416,9 +416,12 @@ function FolderUsersModal({ open, onClose, folderId, folderName, onSaved }) {
 
                       <div className="flex items-center justify-end gap-2 shrink-0 pl-12 sm:pl-0">
                         {item.isOwner || item.isAdminRole ? (
-                          <div className="h-8 px-3 rounded-lg border border-indigo-200 bg-indigo-50 dark:border-indigo-800 dark:bg-indigo-900/20 flex items-center gap-1.5 text-xs font-semibold text-indigo-700 dark:text-indigo-400">
+                          <div
+                            className="h-8 px-3 rounded-lg border border-indigo-200 bg-indigo-50 dark:border-indigo-800 dark:bg-indigo-900/20 flex items-center gap-1.5 text-xs font-semibold text-indigo-700 dark:text-indigo-400"
+                            title="Organization Super Admin — full access to all folders; cannot be removed"
+                          >
                             <Crown size={13} />
-                            <span>Administrator</span>
+                            <span>Super Admin</span>
                           </div>
                         ) : canManageMembers ? (
                           <div className="relative flex-1 sm:flex-initial" title={accessMeta.description}>
