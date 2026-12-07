@@ -72,7 +72,13 @@ const getAllActivityLogs = async (req, res) => {
       passwordTargetIds.size > 0
         ? prisma.passwordEntry.findMany({
             where: { id: { in: [...passwordTargetIds] } },
-            select: { id: true, type: true, name: true },
+            select: {
+              id: true,
+              type: true,
+              name: true,
+              vault: { select: { name: true, type: true } },
+              folder: { select: { name: true } },
+            },
           })
         : [],
       folderTargetIds.size > 0
@@ -115,15 +121,29 @@ const getAllActivityLogs = async (req, res) => {
           name: meta.name || 'System Settings',
           currentName: 'System Settings',
         };
+      } else if (log.action === 'EXPORT_PASSWORDS' || log.action === 'IMPORT_PASSWORDS') {
+        const scopeName =
+          meta.personalVault || meta.vaultType === 'PERSONAL'
+            ? 'Personal Vault'
+            : meta.vaultName || 'Company Vault';
+        log.metadata = {
+          ...meta,
+          name: meta.name || scopeName,
+          currentName: meta.currentName || scopeName,
+        };
       } else if (log.targetId && itemMap.has(log.targetId)) {
         const item = itemMap.get(log.targetId);
         const currentName = item.name;
         const historicalName = meta.name;
         const wasRenamed = Boolean(historicalName && currentName && historicalName !== currentName);
+        const resolvedVaultType = meta.vaultType || item.vault?.type;
 
         log.metadata = {
           ...meta,
           itemType: meta.itemType || item.type,
+          vaultType: resolvedVaultType,
+          personalVault: meta.personalVault ?? resolvedVaultType === 'PERSONAL',
+          folderName: meta.folderName || item.folder?.name || null,
           currentName,
           ...(wasRenamed
             ? {

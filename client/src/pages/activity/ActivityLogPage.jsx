@@ -1138,9 +1138,20 @@ function ActivityLogPage() {
                             const badgeClass = getActionBadge(log.action, itemType);
                             const icon = getActionIcon(log.action, itemType, log.metadata?.fieldName);
                             const typeBadge = getItemTypeBadge(itemType);
-                            const rawName = log.metadata?.currentName || log.metadata?.name;
+                            const rawName =
+                              log.metadata?.currentName ||
+                              log.metadata?.name ||
+                              log.metadata?.title ||
+                              (log.targetType === 'Vault'
+                                ? log.metadata?.personalVault || log.metadata?.vaultType === 'PERSONAL'
+                                  ? 'Personal Vault'
+                                  : 'Company Vault'
+                                : null) ||
+                              (['ENABLE_2FA', 'DISABLE_2FA', 'VERIFY_EMAIL', 'REVOKE_SESSION', 'REGISTER', 'RESET_PASSWORD', 'CHANGE_MASTER_PASSWORD'].includes(log.action)
+                                ? 'Account Security'
+                                : null);
                             const isRawIdOnly = !rawName && log.targetId;
-                            const displayName = rawName || (isRawIdOnly ? `${log.targetType || 'Record'} (${log.targetId.slice(0, 8)}...)` : '-');
+                            const displayName = rawName || (isRawIdOnly ? `${log.targetType || 'Record'} (${log.targetId.slice(0, 8)}...)` : 'System Event');
                             const readableSummary = formatActivitySummary(log);
                             const userName = log.user?.fullName || log.user?.email || 'User';
                             const hasRenameAudit = Boolean(
@@ -1159,7 +1170,7 @@ function ActivityLogPage() {
                                     <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 border ${badgeClass}`}>
                                       {icon}
                                     </div>
-                                    <span className="font-semibold text-xs sm:text-sm text-slate-900 dark:text-slate-100 truncate">
+                                    <span className="font-semibold text-xs sm:text-sm text-slate-900 dark:text-slate-100 leading-snug">
                                       {label}
                                     </span>
                                   </div>
@@ -1207,12 +1218,16 @@ function ActivityLogPage() {
                                         </>
                                       )}
                                       <span className="text-slate-400 dark:text-slate-500 truncate">
-                                        {log.metadata?.personalVault
+                                        {log.metadata?.personalVault || log.metadata?.vaultType === 'PERSONAL'
                                           ? 'Personal Vault'
                                           : log.metadata?.vaultType === 'COMPANY'
-                                          ? 'Company Vault'
+                                          ? log.metadata?.folderName
+                                            ? `Company Vault • ${log.metadata.folderName}`
+                                            : 'Company Vault'
                                           : log.metadata?.clientSource === 'EXTENSION' || log.action === 'AUTOFILL_PASSWORD'
                                           ? 'Extension'
+                                          : log.targetType === 'POLICY'
+                                          ? 'Organization'
                                           : 'Vault'}
                                       </span>
                                       {hasRenameAudit && (
