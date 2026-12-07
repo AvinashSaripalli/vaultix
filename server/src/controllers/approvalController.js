@@ -330,11 +330,25 @@ const approveRequest = async (req, res) => {
         prisma.folder.delete({ where: { id: targetFolderId } }),
       ]);
     } else if (request.actionType === 'PURGE_TRASH') {
+      const targetArchivedVaultId = payload.archivedVaultId;
       const targetVaultId = payload.vaultId;
       const targetPasswordId = payload.passwordId;
       const targetFolderId = payload.folderId;
 
-      if (targetFolderId) {
+      if (targetArchivedVaultId) {
+        const archivedVault = await prisma.vault.findUnique({
+          where: { id: targetArchivedVaultId },
+          select: { id: true, name: true },
+        });
+        if (archivedVault && archivedVault.name.startsWith('Archived Vault -')) {
+          await prisma.$transaction([
+            prisma.passwordEntry.deleteMany({ where: { vaultId: archivedVault.id } }),
+            prisma.folder.deleteMany({ where: { vaultId: archivedVault.id } }),
+            prisma.vaultPermission.deleteMany({ where: { vaultId: archivedVault.id } }),
+            prisma.vault.delete({ where: { id: archivedVault.id } }),
+          ]);
+        }
+      } else if (targetFolderId) {
         const folderIdsToDelete = [targetFolderId];
         const queue = [targetFolderId];
         while (queue.length > 0) {

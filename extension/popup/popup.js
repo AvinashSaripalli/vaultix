@@ -899,8 +899,31 @@ function itemRow(cred, isMatch) {
   const actions = document.createElement('div');
   actions.className = 'actions';
 
+  const savedHost = urlHost(cred.url);
+  const autofillAllowed = canViewSecrets || isMatch;
+  const makeLockedFillBadge = () => {
+    const btn = actionBtn(
+      savedHost ? 'Site Mismatch' : 'URL Required',
+      '',
+      () =>
+        flash(
+          savedHost
+            ? `Autofill-Only: locked to ${savedHost}`
+            : 'Autofill-Only items require a saved URL'
+        )
+    );
+    btn.style.opacity = '0.55';
+    btn.style.cursor = 'not-allowed';
+    btn.title = savedHost
+      ? `Autofill-Only items can only fill on ${savedHost}`
+      : 'Saved URL required for Autofill-Only items';
+    return btn;
+  };
+
   if (cred.type === 'BANK_ACCOUNT') {
-    const fillBtn = actionBtn('Fill', 'fill', () => doFill(cred));
+    const fillBtn = autofillAllowed
+      ? actionBtn('Fill', 'fill', () => doFill(cred))
+      : makeLockedFillBadge();
     actions.appendChild(fillBtn);
 
     if (canViewSecrets) {
@@ -992,7 +1015,9 @@ function itemRow(cred, isMatch) {
     }
   } else {
     // Standard LOGIN item
-    const fillBtn = actionBtn('Fill', 'fill', () => doFill(cred));
+    const fillBtn = autofillAllowed
+      ? actionBtn('Fill', 'fill', () => doFill(cred))
+      : makeLockedFillBadge();
     const copyUserBtn = actionBtn('Copy user', '', () => {
       copy(cred.login, 'Username copied');
     });
@@ -1105,6 +1130,16 @@ function actionBtn(label, cls, onClick) {
 }
 
 async function doFill(cred) {
+  if (cred.canViewSecrets === false && !matchesSite(cred)) {
+    const targetHost = urlHost(cred.url);
+    flash(
+      targetHost
+        ? `Autofill-Only is locked to ${targetHost}`
+        : 'Autofill-Only items require a saved URL'
+    );
+    return;
+  }
+
   try {
     const userToFill = cred.type === 'BANK_ACCOUNT'
       ? (cred.login || cred.fields?.customerId || '')
@@ -1114,6 +1149,8 @@ async function doFill(cred) {
     const results = await chrome.tabs.sendMessage(tab.id, {
       type: 'VAULTIX_FILL',
       itemType: cred.type || 'LOGIN',
+      canViewSecrets: cred.canViewSecrets !== false,
+      allowedHost: urlHost(cred.url),
       username: userToFill,
       password: passToFill,
       transactionPassword: cred.fields?.transactionPassword || '',

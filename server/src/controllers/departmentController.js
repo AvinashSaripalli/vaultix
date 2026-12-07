@@ -1,7 +1,25 @@
 const prisma = require('../config/prisma');
 const generateId = require('../utils/generateId');
 const createNotification = require('../utils/createNotification');
-const { getVaultAccess, getFolderAccess } = require('../utils/permissions');
+const {
+  getVaultAccess,
+  getFolderAccess,
+  getDepartmentIdsWithAncestors,
+  getDepartmentIdsWithDescendants,
+} = require('../utils/permissions');
+const { revokeWrappedKeysForFolderUser } = require('../utils/wrappedKeys');
+
+const pruneRevokedDepartmentKeys = async ({ folderIds, userIds }) => {
+  if (!folderIds?.length || !userIds?.length) return;
+  for (const folderId of folderIds) {
+    for (const userId of userIds) {
+      const remainingAccess = await getFolderAccess(folderId, userId);
+      if (!remainingAccess) {
+        await revokeWrappedKeysForFolderUser(folderId, userId);
+      }
+    }
+  }
+};
 
 const ALLOWED_ACCESS_LEVELS = ['NOT_SET', 'FORBIDDEN', 'READ_ONLY', 'READ_WRITE', 'FULL_ACCESS', 'ADMINISTRATOR'];
 const VALID_MEMBER_ROLES = ['MANAGER', 'MEMBER'];
@@ -554,6 +572,30 @@ const removeMember = async (req, res) => {
       where: { id: membership.id },
     });
 
+    try {
+      const ancestorDeptIds = await getDepartmentIdsWithAncestors([department.id]);
+      const grants = await prisma.departmentPermission.findMany({
+        where: { departmentId: { in: ancestorDeptIds } },
+        select: { folderId: true, vaultId: true },
+      });
+      const directFolderIds = grants.filter((g) => g.folderId).map((g) => g.folderId);
+      const vaultIds = grants.filter((g) => g.vaultId).map((g) => g.vaultId);
+      let vaultFolderIds = [];
+      if (vaultIds.length) {
+        const rows = await prisma.folder.findMany({
+          where: { vaultId: { in: vaultIds } },
+          select: { id: true },
+        });
+        vaultFolderIds = rows.map((r) => r.id);
+      }
+      await pruneRevokedDepartmentKeys({
+        folderIds: [...new Set([...directFolderIds, ...vaultFolderIds])],
+        userIds: [removedUserId],
+      });
+    } catch (pruneErr) {
+      console.error('Prune department member keys error:', pruneErr);
+    }
+
     await logActivity(req.user.id, 'REMOVE_DEPARTMENT_MEMBER', 'Department', department.id, {
       departmentName: department.name,
       userId: removedUserId,
@@ -835,6 +877,29 @@ const deleteGrant = async (req, res) => {
     await prisma.departmentPermission.delete({
       where: { id: grant.id },
     });
+
+    try {
+      const affectedDeptIds = await getDepartmentIdsWithDescendants([department.id]);
+      const deptMembers = await prisma.departmentMember.findMany({
+        where: { departmentId: { in: affectedDeptIds } },
+        select: { userId: true },
+      });
+      const affectedUserIds = [...new Set(deptMembers.map((m) => m.userId))];
+      let affectedFolderIds = grant.folderId ? [grant.folderId] : [];
+      if (!grant.folderId && grant.vaultId) {
+        const rows = await prisma.folder.findMany({
+          where: { vaultId: grant.vaultId },
+          select: { id: true },
+        });
+        affectedFolderIds = rows.map((r) => r.id);
+      }
+      await pruneRevokedDepartmentKeys({
+        folderIds: affectedFolderIds,
+        userIds: affectedUserIds,
+      });
+    } catch (pruneErr) {
+      console.error('Prune department grant keys error:', pruneErr);
+    }
 
     await logActivity(req.user.id, 'REVOKE_DEPARTMENT_ACCESS', 'Department', department.id, {
       departmentName: department.name,

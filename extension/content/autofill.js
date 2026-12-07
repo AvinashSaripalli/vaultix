@@ -38,6 +38,20 @@
   chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     if (!msg) return;
     if (msg.type === 'VAULTIX_FILL') {
+      if (msg.canViewSecrets === false) {
+        const curHost = window.location.hostname.replace(/^www\./, '');
+        const allowed = String(msg.allowedHost || '').replace(/^www\./, '');
+        const hostOk =
+          Boolean(allowed) &&
+          Boolean(curHost) &&
+          (curHost === allowed ||
+            curHost.endsWith(`.${allowed}`) ||
+            allowed.endsWith(`.${curHost}`));
+        if (!hostOk) {
+          sendResponse({ ok: false });
+          return;
+        }
+      }
       sendResponse({ ok: fillCredentials(msg.username, msg.password, msg) });
       return;
     }

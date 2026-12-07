@@ -125,12 +125,23 @@ export default function ArchivedVaultsTab({ onCountChange }) {
     loadFolders();
   }, [targetVaultId]);
 
+  const isSuperAdmin = user?.role === 'SUPER_ADMIN';
+
   const handleConfirmPurge = async () => {
     if (!purgeVault) return;
 
     try {
       setPurging(true);
-      await api.delete(`/vaults/archived/${purgeVault.id}`);
+      const res = await api.delete(`/vaults/archived/${purgeVault.id}`);
+      if (res.data?.approvalRequired) {
+        showToast(
+          res.data.message || 'Purge request submitted for Super Admin approval.',
+          'info',
+          6000
+        );
+        setPurgeVault(null);
+        return;
+      }
       showToast('Archived vault permanently deleted', 'success');
       setArchivedVaults((prev) => prev.filter((v) => v.id !== purgeVault.id));
       onCountChange?.(archivedVaults.length - 1);
@@ -466,9 +477,23 @@ export default function ArchivedVaultsTab({ onCountChange }) {
       {purgeVault && (
         <ConfirmModal
           open={!!purgeVault}
-          title={`Purge Archive: ${getCleanUserName(purgeVault.name)}`}
-          message={`Are you sure you want to permanently delete this archived vault and all ${purgeVault.passwords?.length || 0} passwords inside it? This cannot be undone.`}
-          confirmLabel={purging ? 'Purging...' : 'Purge Archive'}
+          title={
+            isSuperAdmin
+              ? `Purge Archive: ${getCleanUserName(purgeVault.name)}`
+              : `Request Archive Purge: ${getCleanUserName(purgeVault.name)}`
+          }
+          message={
+            isSuperAdmin
+              ? `Are you sure you want to permanently delete this archived vault and all ${purgeVault.passwords?.length || 0} passwords inside it? This cannot be undone.`
+              : `Permanently deleting an archived vault requires Super Admin authorization. Confirming will submit an approval request and preserve the archive until approved.`
+          }
+          confirmLabel={
+            purging
+              ? 'Submitting...'
+              : isSuperAdmin
+                ? 'Purge Archive'
+                : 'Submit Purge Request'
+          }
           onConfirm={handleConfirmPurge}
           onCancel={() => setPurgeVault(null)}
         />

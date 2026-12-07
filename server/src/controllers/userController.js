@@ -619,6 +619,11 @@ const getUserAccessSummary = async (req, res) => {
             permissions: {
               where: { userId: targetUserId },
             },
+            departmentPermissions: {
+              include: {
+                department: { select: { id: true, name: true } },
+              },
+            },
             _count: {
               select: { passwords: { where: { deletedAt: null } } },
             },
@@ -641,9 +646,29 @@ const getUserAccessSummary = async (req, res) => {
         const blockedUsers = Array.isArray(folder.blockedUserIds) ? folder.blockedUserIds : [];
         const isBlocked = blockedUsers.includes(targetUserId);
 
-        // Determine Effective Access and Source purely from Super Admin / Personal Vault Owner / Direct Grants
+        const matchingDeptGrants = (folder.departmentPermissions || []).filter(
+          (dp) => allDepartmentIds.includes(dp.departmentId) && dp.accessLevel !== 'NOT_SET'
+        );
+        const LEVEL_RANK = { READ_ONLY: 0, READ_WRITE: 1, FULL_ACCESS: 2, ADMINISTRATOR: 3 };
+        const hasDeptForbidden = matchingDeptGrants.some((dp) => dp.accessLevel === 'FORBIDDEN');
+        let bestDeptAccess = null;
+        const viaDepartments = [];
+        for (const dp of matchingDeptGrants) {
+          if (dp.accessLevel === 'FORBIDDEN') continue;
+          viaDepartments.push({
+            id: dp.departmentId,
+            name: dp.department?.name || deptNameMap.get(dp.departmentId) || 'Department',
+            accessLevel: dp.accessLevel,
+          });
+          if (!bestDeptAccess || LEVEL_RANK[dp.accessLevel] > LEVEL_RANK[bestDeptAccess]) {
+            bestDeptAccess = dp.accessLevel;
+          }
+        }
+        const effectiveDeptAccess = hasDeptForbidden ? 'FORBIDDEN' : bestDeptAccess;
+
+        // Determine Effective Access and Source across Super Admin / Personal Vault Owner / Direct / Department
         let effectiveAccess = null;
-        let accessSource = 'NONE'; // 'ROLE_ADMIN' | 'VAULT_OWNER' | 'DIRECT' | 'DIRECT_FORBIDDEN' | 'BLOCKED' | 'NONE'
+        let accessSource = 'NONE'; // 'ROLE_ADMIN' | 'VAULT_OWNER' | 'DIRECT' | 'DEPARTMENT' | 'DIRECT_FORBIDDEN' | 'DEPT_FORBIDDEN' | 'BLOCKED' | 'NONE'
 
         if (isTargetSuperAdmin) {
           effectiveAccess = 'ADMINISTRATOR';
@@ -651,20 +676,29 @@ const getUserAccessSummary = async (req, res) => {
         } else if (vault.type === 'PERSONAL' && isVaultOwner) {
           effectiveAccess = 'ADMINISTRATOR';
           accessSource = 'VAULT_OWNER';
-        } else if (directPerm) {
-          if (directPerm.accessLevel === 'FORBIDDEN') {
-            effectiveAccess = 'FORBIDDEN';
-            accessSource = 'DIRECT_FORBIDDEN';
-          } else {
-            effectiveAccess = directPerm.accessLevel;
-            accessSource = 'DIRECT';
-          }
-        } else if (isBlocked) {
+        } else if (directPerm?.accessLevel === 'FORBIDDEN') {
+          effectiveAccess = 'FORBIDDEN';
+          accessSource = 'DIRECT_FORBIDDEN';
+        } else if (isBlocked && !directPerm) {
           effectiveAccess = 'FORBIDDEN';
           accessSource = 'BLOCKED';
-        } else {
-          effectiveAccess = null;
-          accessSource = 'NONE';
+        } else if (hasDeptForbidden && !directPerm) {
+          effectiveAccess = 'FORBIDDEN';
+          accessSource = 'DEPT_FORBIDDEN';
+        } else if (directPerm && bestDeptAccess) {
+          if (LEVEL_RANK[directPerm.accessLevel] >= LEVEL_RANK[bestDeptAccess]) {
+            effectiveAccess = directPerm.accessLevel;
+            accessSource = 'DIRECT';
+          } else {
+            effectiveAccess = bestDeptAccess;
+            accessSource = 'DEPARTMENT';
+          }
+        } else if (directPerm) {
+          effectiveAccess = directPerm.accessLevel;
+          accessSource = 'DIRECT';
+        } else if (bestDeptAccess) {
+          effectiveAccess = bestDeptAccess;
+          accessSource = 'DEPARTMENT';
         }
 
         folderAccessList.push({
@@ -683,8 +717,8 @@ const getUserAccessSummary = async (req, res) => {
                 accessLevel: directPerm.accessLevel,
               }
             : null,
-          deptAccessLevel: null,
-          viaDepartments: [],
+          deptAccessLevel: effectiveDeptAccess,
+          viaDepartments,
           isBlocked,
           isVaultOwner: vault.type === 'PERSONAL' ? isVaultOwner : false,
           isRoleAdmin: isTargetSuperAdmin,

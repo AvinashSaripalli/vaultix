@@ -59,6 +59,33 @@ async function addWrappedKeysForPassword(passwordId, userWrappedKeys) {
   return updated;
 }
 
+async function revokeWrappedKeysForFolderUser(folderId, userId) {
+  if (!folderId || !userId) return;
+  const folder = await prisma.folder.findUnique({
+    where: { id: folderId },
+    select: { id: true, wrappedKeys: true },
+  });
+  if (folder?.wrappedKeys && folder.wrappedKeys[userId]) {
+    await prisma.folder.update({
+      where: { id: folder.id },
+      data: { wrappedKeys: removeWrappedKeyForUser(folder.wrappedKeys, userId) },
+    });
+  }
+
+  const passwords = await prisma.passwordEntry.findMany({
+    where: { folderId },
+    select: { id: true, wrappedKeys: true },
+  });
+  for (const p of passwords) {
+    if (p.wrappedKeys && p.wrappedKeys[userId]) {
+      await prisma.passwordEntry.update({
+        where: { id: p.id },
+        data: { wrappedKeys: removeWrappedKeyForUser(p.wrappedKeys, userId) },
+      });
+    }
+  }
+}
+
 async function revokeWrappedKeysForUser(vaultId, userId) {
   const folders = await prisma.folder.findMany({
     where: { vaultId },
@@ -170,6 +197,7 @@ module.exports = {
   extractWrappedKeysForUser,
   addWrappedKeysForFolder,
   addWrappedKeysForPassword,
+  revokeWrappedKeysForFolderUser,
   revokeWrappedKeysForUser,
   getVaultWrappedKeysForUser,
   getItemsNeedingWrapping,

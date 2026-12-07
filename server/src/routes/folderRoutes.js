@@ -74,7 +74,7 @@ router.post(
 router.get(
   '/:id/history',
   authenticate,
-  requireFolderAccess(['ADMINISTRATOR', 'READ_WRITE', 'READ_ONLY', 'FULL_ACCESS']),
+  requireFolderAccess(['ADMINISTRATOR', 'FULL_ACCESS']),
   getFolderActivityLogs
 );
 

@@ -33,9 +33,10 @@ const canManagePasswordShares = async (password, user) => {
   const isSuperAdmin = user.role === 'SUPER_ADMIN';
   const isPersonalOwner =
     password.vault?.type === 'PERSONAL' && password.vault?.ownerId === user.id;
-  const isOwner = password.createdById === user.id || isPersonalOwner;
 
-  if (isSuperAdmin || isOwner) return true;
+  if (isSuperAdmin || isPersonalOwner) return true;
+
+  if (password.vault?.type === 'PERSONAL') return false;
 
   const access = await getPasswordItemAccess(password, user.id);
   return ['ADMINISTRATOR', 'FULL_ACCESS'].includes(access);

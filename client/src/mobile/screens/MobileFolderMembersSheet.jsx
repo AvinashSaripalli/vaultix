@@ -1,16 +1,9 @@
 import { useEffect, useState, useMemo } from 'react';
 import { useSelector } from 'react-redux';
-import { Users, X, RefreshCw, Crown, ShieldCheck, Eye, PencilLine, Trash2, Ban, Search, Plus, UserPlus } from 'lucide-react';
+import { Building2, Users, X, RefreshCw, Trash2, Search, UserPlus } from 'lucide-react';
 import api from '../../services/api';
+import { getFolderAccessMeta } from '../../utils/folderPermissions';
 import { hapticMedium, hapticSuccess, hapticLight } from '../../utils/haptics';
-
-const ACCESS_LABELS = {
-  ADMINISTRATOR: { label: 'Admin', icon: Crown, color: 'text-amber-600 bg-amber-50 dark:bg-amber-950/60' },
-  FULL_ACCESS: { label: 'Full Access', icon: ShieldCheck, color: 'text-emerald-600 bg-emerald-50 dark:bg-emerald-950/60' },
-  READ_WRITE: { label: 'Editor', icon: PencilLine, color: 'text-indigo-600 bg-indigo-50 dark:bg-indigo-950/60' },
-  READ_ONLY: { label: 'Viewer', icon: Eye, color: 'text-sky-600 bg-sky-50 dark:bg-sky-950/60' },
-  FORBIDDEN: { label: 'Blocked', icon: Ban, color: 'text-rose-600 bg-rose-50 dark:bg-rose-950/60' },
-};
 
 function getInitials(name = '') {
   return name
@@ -171,11 +164,27 @@ export default function MobileFolderMembersSheet({
     hapticMedium();
 
     try {
-      await api.delete(`/folders/${folder.id}/permissions/${member.permissionId}`);
+      await api.delete(`/folders/permissions/${member.permissionId}`);
       hapticSuccess();
       await loadMembers();
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to revoke member access');
+    } finally {
+      setRevokingId(null);
+    }
+  };
+
+  const handleRevokeDepartmentGrant = async (grant) => {
+    if (!grant?.departmentId || !grant?.id) return;
+    if (!window.confirm(`Revoke access for department "${grant.department?.name || 'Department'}"?`)) return;
+    setRevokingId(grant.id);
+    hapticMedium();
+    try {
+      await api.delete(`/departments/${grant.departmentId}/grants/${grant.id}`);
+      hapticSuccess();
+      await loadMembers();
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to revoke department access');
     } finally {
       setRevokingId(null);
     }
@@ -250,6 +259,51 @@ export default function MobileFolderMembersSheet({
             </div>
           )}
 
+          {!loading && (folderData?.departmentPermissions || []).length > 0 && (
+            <div className="space-y-1.5 pb-2 border-b border-slate-200 dark:border-slate-800">
+              <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400 px-1">
+                <Building2 size={11} />
+                <span>Departments</span>
+              </div>
+              {folderData.departmentPermissions.map((grant) => {
+                const meta = getFolderAccessMeta(grant.accessLevel);
+                const IconComp = meta.icon;
+                return (
+                  <div
+                    key={grant.id}
+                    className="p-2.5 rounded-xl bg-amber-50/50 dark:bg-amber-950/20 border border-amber-200/70 dark:border-amber-800/40 flex items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                        {grant.department?.name || 'Department'}
+                      </p>
+                      <p className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                        {meta.description}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-lg flex items-center gap-1 ${meta.color}`}>
+                        <IconComp size={11} />
+                        <span>{meta.shortLabel}</span>
+                      </span>
+                      {canManage && (
+                        <button
+                          type="button"
+                          onClick={() => handleRevokeDepartmentGrant(grant)}
+                          disabled={revokingId === grant.id}
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 transition"
+                          title="Revoke department access"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
           {loading ? (
             <div className="py-12 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
               <RefreshCw size={15} className="animate-spin text-indigo-500" />
@@ -261,7 +315,7 @@ export default function MobileFolderMembersSheet({
             </div>
           ) : (
             filteredMembers.map((member) => {
-              const meta = ACCESS_LABELS[member.accessLevel] || ACCESS_LABELS.READ_ONLY;
+              const meta = getFolderAccessMeta(member.accessLevel);
               const IconComp = meta.icon;
 
               return (
@@ -294,9 +348,12 @@ export default function MobileFolderMembersSheet({
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0">
-                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-lg flex items-center gap-1 ${meta.color}`}>
+                    <span
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded-lg flex items-center gap-1 ${meta.color}`}
+                      title={meta.description}
+                    >
                       <IconComp size={11} />
-                      <span>{meta.label}</span>
+                      <span>{meta.shortLabel}</span>
                     </span>
 
                     {member.canRevoke && (

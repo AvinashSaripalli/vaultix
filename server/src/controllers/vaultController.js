@@ -3,6 +3,7 @@ const generateId = require('../utils/generateId');
 const createNotification = require('../utils/createNotification');
 const {
   getVaultAccess,
+  getFolderAccess,
   getUserDepartmentIds,
   getDepartmentIdsWithAncestors,
   getFolderDepartmentMembers,
@@ -192,11 +193,12 @@ const getVaults = async (req, res) => {
         select: { id: true, vaultId: true, blockedUserIds: true, permissions: { select: { userId: true, accessLevel: true } } },
       });
 
-      const validFoldersForVaults = candidateFoldersForVaults.filter((f) => {
-        const blocked = Array.isArray(f.blockedUserIds) ? f.blockedUserIds : [];
-        if (!blocked.includes(req.user.id)) return true;
-        return f.permissions.some((p) => p.userId === req.user.id && p.accessLevel !== 'FORBIDDEN');
-      });
+      const validFoldersForVaults = [];
+      for (const f of candidateFoldersForVaults) {
+        if (await getFolderAccess(f.id, req.user.id)) {
+          validFoldersForVaults.push(f);
+        }
+      }
 
       const vaultIds = [...new Set(validFoldersForVaults.map((item) => item.vaultId))];
       const validFolderIds = validFoldersForVaults.map((f) => f.id);
@@ -931,6 +933,66 @@ const purgeArchivedVault = async (req, res) => {
 
     if (!archivedVault || !archivedVault.name.startsWith('Archived Vault -')) {
       return res.status(404).json({ message: 'Archived vault not found' });
+    }
+
+    if (req.user.role !== 'SUPER_ADMIN') {
+      const pendingRequests = await prisma.adminApprovalRequest.findMany({
+        where: {
+          actionType: 'PURGE_TRASH',
+          status: 'PENDING',
+          expiresAt: { gt: new Date() },
+        },
+      });
+      const existingPending = pendingRequests.find(
+        (r) => r.payload?.archivedVaultId === archivedVault.id
+      );
+
+      if (existingPending) {
+        return res.status(202).json({
+          approvalRequired: true,
+          message: `A permanent purge request (#${existingPending.id}) for "${archivedVault.name}" is already pending Super Admin review.`,
+          approvalRequest: existingPending,
+        });
+      }
+
+      const approvalId = await generateId('req');
+      const approvalRequest = await prisma.adminApprovalRequest.create({
+        data: {
+          id: approvalId,
+          actionType: 'PURGE_TRASH',
+          title: `Purge Archived Vault: ${archivedVault.name}`,
+          description: `Administrator ${req.user.fullName || req.user.email} requested permanent deletion of "${archivedVault.name}" and all archived credentials. Requires Super Admin approval.`,
+          payload: {
+            archivedVaultId: archivedVault.id,
+            vaultId: archivedVault.id,
+            vaultName: archivedVault.name,
+          },
+          requesterId: req.user.id,
+          status: 'PENDING',
+          expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000),
+        },
+      });
+
+      await prisma.activityLog.create({
+        data: {
+          id: await generateId('activity'),
+          userId: req.user.id,
+          action: 'CREATE_APPROVAL_REQUEST',
+          targetType: 'APPROVAL_REQUEST',
+          targetId: approvalId,
+          metadata: {
+            actionType: 'PURGE_TRASH',
+            archivedVaultId: archivedVault.id,
+            vaultName: archivedVault.name,
+          },
+        },
+      });
+
+      return res.status(202).json({
+        approvalRequired: true,
+        message: `Super Admin Approval Required: Permanently deleting an archived vault requires Super Admin authorization. Request #${approvalId} submitted for review.`,
+        approvalRequest,
+      });
     }
 
     await prisma.$transaction(async (tx) => {

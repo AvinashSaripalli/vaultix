@@ -127,17 +127,12 @@ function PasswordDetailsPanel({ onShareVault, onAddLogin, onBackToList }) {
   const canDelete =
     !isForbidden &&
     (isSuperAdminUser ||
-      (isCreator &&
-        ['ADMINISTRATOR', 'READ_WRITE', 'FULL_ACCESS'].includes(
-          selectedFolderAccess
-        )) ||
       ['ADMINISTRATOR', 'FULL_ACCESS'].includes(selectedFolderAccess));
 
   const canShare =
     !isForbidden &&
     (isSuperAdminUser ||
-      ['ADMINISTRATOR', 'FULL_ACCESS'].includes(selectedFolderAccess) ||
-      isCreator);
+      ['ADMINISTRATOR', 'FULL_ACCESS'].includes(selectedFolderAccess));
 
   const [shareModalOpen, setShareModalOpen] = useState(false);
   const [manageSharesOpen, setManageSharesOpen] = useState(false);

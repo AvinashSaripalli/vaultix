@@ -1,17 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { Share2, X, RefreshCw, Check, Users, ShieldCheck, Eye, PencilLine, Crown, Search } from 'lucide-react';
+import { Share2, X, RefreshCw, Check, Users, Building2, Search } from 'lucide-react';
 import api from '../../services/api';
-import { shareFolderAccess, fetchPasswordsByVault } from '../../features/vault/vaultSlice';
-import { wrapFolderItemsForUser } from '../../utils/keyWrapping';
+import { shareFolderAccess, fetchFoldersByVault, fetchPasswordsByVault } from '../../features/vault/vaultSlice';
+import { syncMissingVaultKeys, wrapFolderItemsForUser } from '../../utils/keyWrapping';
+import { getFolderAccessOptions } from '../../utils/folderPermissions';
 import { hapticMedium, hapticSuccess, hapticLight } from '../../utils/haptics';
 
-const ACCESS_LEVELS = [
-  { value: 'READ_ONLY', label: 'Viewer', desc: 'Can view items and copy passwords', icon: Eye },
-  { value: 'READ_WRITE', label: 'Editor', desc: 'Can view, edit, and add new items', icon: PencilLine },
-  { value: 'FULL_ACCESS', label: 'Full Access', desc: 'Can edit, add, and delete items', icon: ShieldCheck },
-  { value: 'ADMINISTRATOR', label: 'Administrator', desc: 'Can manage folder permissions & sharing', icon: Crown },
-];
+const ACCESS_LEVELS = getFolderAccessOptions({ includeForbidden: false });
 
 export default function MobileShareFolderSheet({
   isOpen,
@@ -24,20 +20,26 @@ export default function MobileShareFolderSheet({
   const authState = useSelector((state) => state.auth);
   const { user } = authState;
 
+  const [shareType, setShareType] = useState('user');
   const [users, setUsers] = useState([]);
+  const [departments, setDepartments] = useState([]);
   const [selectedUserEmail, setSelectedUserEmail] = useState('');
+  const [selectedDeptId, setSelectedDeptId] = useState('');
   const [accessLevel, setAccessLevel] = useState('READ_ONLY');
   const [searchUser, setSearchUser] = useState('');
   const [fetchingUsers, setFetchingUsers] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [activeMemberUserIds, setActiveMemberUserIds] = useState([]);
+  const [grantedDeptIds, setGrantedDeptIds] = useState([]);
 
   useEffect(() => {
     if (!isOpen || !folder?.id) return;
 
     setError('');
+    setShareType('user');
     setSelectedUserEmail('');
+    setSelectedDeptId('');
     setAccessLevel('READ_ONLY');
     setSearchUser('');
 
@@ -45,19 +47,20 @@ export default function MobileShareFolderSheet({
       try {
         setFetchingUsers(true);
 
-        const [usersRes, folderRes] = await Promise.all([
+        const [usersRes, folderRes, deptsRes] = await Promise.all([
           api.get('/users/shareable'),
           api.get(`/folders/${folder.id}`).catch(() => ({ data: null })),
+          api.get('/departments').catch(() => ({ data: [] })),
         ]);
 
-        // Filter out current user
-        const allUsers = (usersRes.data || []).filter((u) => u.id !== user?.id);
+        const allUsers = (usersRes.data || []).filter((u) => u.id !== user?.id && u.role !== 'SUPER_ADMIN');
         setUsers(allUsers);
+        setDepartments(Array.isArray(deptsRes.data) ? deptsRes.data : []);
 
-        // Calculate users who already have active access to this folder
         const folderData = folderRes.data;
         if (folderData) {
           const perms = folderData.permissions || [];
+          const deptPerms = folderData.departmentPermissions || [];
           const blocked = Array.isArray(folderData.blockedUserIds) ? folderData.blockedUserIds : [];
           const deptMembers = folderData.departmentMembers || [];
           const ownerId = folderData.vault?.owner?.id || folderData.vault?.ownerId;
@@ -73,6 +76,7 @@ export default function MobileShareFolderSheet({
 
           const allActive = [...new Set([...directActive, ...deptActive, ...(ownerId ? [ownerId] : [])])];
           setActiveMemberUserIds(allActive);
+          setGrantedDeptIds(deptPerms.map((dp) => dp.departmentId).filter(Boolean));
         }
       } catch (err) {
         setError(err.response?.data?.message || 'Failed to load workspace members');
@@ -95,10 +99,45 @@ export default function MobileShareFolderSheet({
     );
   }, [users, activeMemberUserIds, searchUser]);
 
+  const eligibleDepartments = useMemo(() => {
+    return departments.filter((d) => !grantedDeptIds.includes(d.id));
+  }, [departments, grantedDeptIds]);
+
   if (!isOpen || !folder) return null;
 
   const handleShare = async (e) => {
     e?.preventDefault();
+    const targetVaultId = vaultId || folder.vaultId;
+
+    if (shareType === 'department') {
+      if (!selectedDeptId) {
+        setError('Please select a department to share with');
+        return;
+      }
+      setSubmitting(true);
+      setError('');
+      hapticMedium();
+      try {
+        await api.post(`/departments/${selectedDeptId}/grants`, {
+          folderId: folder.id,
+          accessLevel,
+        });
+        if (targetVaultId) {
+          await syncMissingVaultKeys({ vaultId: targetVaultId, authState, dispatch });
+          dispatch(fetchFoldersByVault(targetVaultId));
+          dispatch(fetchPasswordsByVault(targetVaultId));
+        }
+        hapticSuccess();
+        onSuccess?.('Folder shared with department');
+        onClose();
+      } catch (err) {
+        setError(err.response?.data?.message || 'Could not share folder with department');
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
     if (!selectedUserEmail) {
       setError('Please select a user to share with');
       return;
@@ -109,7 +148,6 @@ export default function MobileShareFolderSheet({
     hapticMedium();
 
     try {
-      const targetVaultId = vaultId || folder.vaultId;
       const result = await dispatch(
         shareFolderAccess({
           folderId: folder.id,
@@ -189,7 +227,72 @@ export default function MobileShareFolderSheet({
             </div>
           )}
 
-          {/* User Selection */}
+          {/* Target Type Toggle */}
+          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
+            <button
+              type="button"
+              onClick={() => { hapticLight(); setShareType('user'); }}
+              className={`flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-bold transition ${
+                shareType === 'user'
+                  ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs'
+                  : 'text-slate-500 dark:text-slate-400'
+              }`}
+            >
+              <Users size={13} />
+              <span>Team Member</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => { hapticLight(); setShareType('department'); }}
+              className={`flex items-center justify-center gap-1.5 py-2 rounded-lg text-xs font-bold transition ${
+                shareType === 'department'
+                  ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs'
+                  : 'text-slate-500 dark:text-slate-400'
+              }`}
+            >
+              <Building2 size={13} />
+              <span>Department</span>
+            </button>
+          </div>
+
+          {shareType === 'department' ? (
+            <div className="space-y-1.5">
+              <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block px-1">
+                Select Department *
+              </label>
+              {eligibleDepartments.length === 0 ? (
+                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-500 text-center">
+                  All departments already have access to this folder.
+                </div>
+              ) : (
+                <div className="max-h-40 overflow-y-auto space-y-1 rounded-xl border border-slate-200 dark:border-slate-800 p-1">
+                  {eligibleDepartments.map((dept) => {
+                    const isSelected = selectedDeptId === dept.id;
+                    return (
+                      <button
+                        key={dept.id}
+                        type="button"
+                        onClick={() => { hapticLight(); setSelectedDeptId(dept.id); }}
+                        className={`w-full p-2 rounded-lg text-left text-xs flex items-center justify-between transition ${
+                          isSelected
+                            ? 'bg-indigo-50 dark:bg-indigo-950/70 border border-indigo-200 dark:border-indigo-800 text-indigo-900 dark:text-indigo-200'
+                            : 'hover:bg-slate-50 dark:hover:bg-slate-800/50 text-slate-700 dark:text-slate-300'
+                        }`}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="font-bold truncate">{dept.name}</p>
+                          <p className="text-[10px] text-slate-400 truncate">
+                            {dept.members?.length || 0} member{(dept.members?.length || 0) === 1 ? '' : 's'}
+                          </p>
+                        </div>
+                        {isSelected && <Check size={14} className="text-indigo-600 dark:text-indigo-400 shrink-0 ml-2" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          ) : (
           <div className="space-y-1.5">
             <label className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block px-1">
               Select Workspace Member *
@@ -246,6 +349,7 @@ export default function MobileShareFolderSheet({
               </div>
             )}
           </div>
+          )}
 
           {/* Permission Level Selector */}
           <div className="space-y-1.5 pt-2">
@@ -284,7 +388,7 @@ export default function MobileShareFolderSheet({
                         {isSelected && <Check size={14} className="text-indigo-600 dark:text-indigo-400" />}
                       </div>
                       <p className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
-                        {lvl.desc}
+                        {lvl.description}
                       </p>
                     </div>
                   </button>
@@ -297,7 +401,7 @@ export default function MobileShareFolderSheet({
           <div className="pt-3">
             <button
               type="submit"
-              disabled={submitting || !selectedUserEmail}
+              disabled={submitting || (shareType === 'user' ? !selectedUserEmail : !selectedDeptId)}
               className="w-full py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-bold text-xs active:scale-98 transition shadow-md shadow-indigo-600/20 flex items-center justify-center gap-1.5"
             >
               {submitting ? (

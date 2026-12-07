@@ -4,24 +4,20 @@ import {
   Search,
   ChevronDown,
   CircleX,
-  ShieldCheck,
-  PencilLine,
-  Eye,
   Crown,
   Users,
-  Ban,
+  Building2,
 } from 'lucide-react';
-import { useSelector } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import api from '../../services/api';
 import ModalPortal, { ModalBackdrop } from '../common/ModalPortal';
+import {
+  getFolderAccessMeta,
+  getFolderAccessOptions,
+} from '../../utils/folderPermissions';
+import { syncMissingVaultKeys } from '../../utils/keyWrapping';
 
-const ACCESS_OPTIONS = [
-  { value: 'ADMINISTRATOR', label: 'Administrator', icon: Crown },
-  { value: 'FULL_ACCESS', label: 'Full access', icon: ShieldCheck },
-  { value: 'READ_WRITE', label: 'Read and write', icon: PencilLine },
-  { value: 'READ_ONLY', label: 'Read only', icon: Eye },
-  { value: 'FORBIDDEN', label: 'Forbidden', icon: Ban },
-];
+const ACCESS_OPTIONS = getFolderAccessOptions();
 
 function getInitials(name = '') {
   return name
@@ -33,19 +29,23 @@ function getInitials(name = '') {
 }
 
 function getAccessMeta(accessLevel) {
-  return ACCESS_OPTIONS.find((item) => item.value === accessLevel) || ACCESS_OPTIONS[3];
+  return getFolderAccessMeta(accessLevel);
 }
 
 function FolderUsersModal({ open, onClose, folderId, folderName, onSaved }) {
-  const { token, user } = useSelector((state) => state.auth);
+  const dispatch = useDispatch();
+  const authState = useSelector((state) => state.auth);
+  const { token, user } = authState;
   const { folders } = useSelector((state) => state.vault);
 
   const [search, setSearch] = useState('');
   const [members, setMembers] = useState([]);
+  const [departmentGrants, setDepartmentGrants] = useState([]);
   const [changedMembers, setChangedMembers] = useState({});
   const [folderDetails, setFolderDetails] = useState(null);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [revokingGrantId, setRevokingGrantId] = useState(null);
   const [error, setError] = useState('');
 
   const selectedFolder = folders.find((f) => f.id === folderId);
@@ -160,6 +160,7 @@ function FolderUsersModal({ open, onClose, folderId, folderName, onSaved }) {
         ];
 
         setMembers(finalMembers);
+        setDepartmentGrants(folder?.departmentPermissions || []);
         setChangedMembers({});
       } catch (err) {
         setError(err.response?.data?.message || 'Failed to load folder members');
@@ -243,12 +244,33 @@ function FolderUsersModal({ open, onClose, folderId, folderName, onSaved }) {
           }
         }
       }
+      const targetVaultId = activeFolder?.vaultId || activeFolder?.vault?.id;
+      if (targetVaultId) {
+        syncMissingVaultKeys({ vaultId: targetVaultId, authState, dispatch }).catch(() => {});
+      }
       if (onSaved) await onSaved();
       onClose();
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to save folder permissions');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleRevokeDepartmentGrant = async (grant) => {
+    if (!canManageMembers || !grant?.departmentId || !grant?.id) return;
+    try {
+      setRevokingGrantId(grant.id);
+      setError('');
+      await api.delete(`/departments/${grant.departmentId}/grants/${grant.id}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      setDepartmentGrants((prev) => prev.filter((g) => g.id !== grant.id));
+      if (onSaved) await onSaved();
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to revoke department access');
+    } finally {
+      setRevokingGrantId(null);
     }
   };
 
@@ -313,6 +335,44 @@ function FolderUsersModal({ open, onClose, folderId, folderName, onSaved }) {
           </div>
 
           <div className="border-t border-slate-100 dark:border-slate-700 mt-3 pt-3">
+            {!loading && departmentGrants.length > 0 && (
+              <div className="mb-4 pb-3 border-b border-slate-100 dark:border-slate-700 space-y-1.5">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 flex items-center gap-1.5 px-1">
+                  <Building2 size={12} />
+                  <span>Departments ({departmentGrants.length})</span>
+                </div>
+                {departmentGrants.map((grant) => {
+                  const deptMeta = getAccessMeta(grant.accessLevel);
+                  return (
+                    <div
+                      key={grant.id}
+                      className="flex items-center justify-between gap-2.5 py-2 px-2.5 rounded-xl bg-amber-50/50 dark:bg-amber-950/20 border border-amber-200/70 dark:border-amber-800/40"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
+                          {grant.department?.name || 'Department'}
+                        </div>
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                          {deptMeta.label} — {deptMeta.description}
+                        </div>
+                      </div>
+                      {canManageMembers && (
+                        <button
+                          type="button"
+                          onClick={() => handleRevokeDepartmentGrant(grant)}
+                          disabled={revokingGrantId === grant.id}
+                          className="w-8 h-8 rounded-lg border border-red-200 dark:border-red-800 bg-white dark:bg-slate-800 text-red-500 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 flex items-center justify-center shrink-0 disabled:opacity-50"
+                          title="Revoke department access"
+                        >
+                          <CircleX size={14} />
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
             {loading && (
               <div className="py-6 text-xs text-slate-500 dark:text-slate-400 text-center">Loading members...</div>
             )}
@@ -361,14 +421,15 @@ function FolderUsersModal({ open, onClose, folderId, folderName, onSaved }) {
                             <span>Administrator</span>
                           </div>
                         ) : canManageMembers ? (
-                          <div className="relative flex-1 sm:flex-initial">
+                          <div className="relative flex-1 sm:flex-initial" title={accessMeta.description}>
                             <select
                               value={item.accessLevel}
                               onChange={(e) => handleAccessChange(item.id, e.target.value)}
+                              title={accessMeta.description}
                               className="w-full sm:w-auto appearance-none h-8 rounded-lg border border-slate-200 bg-white text-slate-700 pl-3 pr-8 text-xs font-medium outline-none hover:border-slate-300 dark:bg-slate-700 dark:text-slate-100 dark:border-slate-600 dark:hover:border-slate-500"
                             >
                               {ACCESS_OPTIONS.map((option) => (
-                                <option key={option.value} value={option.value}>
+                                <option key={option.value} value={option.value} title={option.description}>
                                   {option.label}
                                 </option>
                               ))}
@@ -376,7 +437,10 @@ function FolderUsersModal({ open, onClose, folderId, folderName, onSaved }) {
                             <ChevronDown size={13} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 pointer-events-none" />
                           </div>
                         ) : (
-                          <div className="h-8 px-3 rounded-lg border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800/50 flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300">
+                          <div
+                            className="h-8 px-3 rounded-lg border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800/50 flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300"
+                            title={accessMeta.description}
+                          >
                             <AccessIcon size={13} className="text-slate-500 dark:text-slate-400" />
                             <span>{accessMeta.label}</span>
                           </div>

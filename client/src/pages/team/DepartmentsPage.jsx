@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useSelector } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { Navigate } from 'react-router-dom';
 import {
   Building2, Users, Plus, Pencil, Trash2, X,
@@ -9,6 +9,7 @@ import AppLayout from '../../components/layout/AppLayout';
 import ConfirmModal from '../../components/common/ConfirmModal';
 import ModalPortal, { ModalBackdrop } from '../../components/common/ModalPortal';
 import api from '../../services/api';
+import { syncMissingVaultKeys } from '../../utils/keyWrapping';
 import { showToast } from '../../utils/toast';
 
 const MEMBER_ROLES = ['MEMBER'];
@@ -323,7 +324,9 @@ function AddMemberModal({ open, onClose, users, existingMemberIds, onAdd }) {
 }
 
 function DepartmentsPage() {
-  const { token, user } = useSelector((state) => state.auth);
+  const dispatch = useDispatch();
+  const authState = useSelector((state) => state.auth);
+  const { token, user } = authState;
 
   const [departments, setDepartments] = useState([]);
   const [users, setUsers] = useState([]);
@@ -523,6 +526,16 @@ function DepartmentsPage() {
         authHeaders
       );
       showToast(`${pickedUser.fullName} added`);
+      const vaultIdsToWrap = [
+        ...new Set(
+          (selectedDept.permissions || [])
+            .map((p) => p.vaultId || p.vault?.id || p.folder?.vault?.id)
+            .filter(Boolean)
+        ),
+      ];
+      for (const vid of vaultIdsToWrap) {
+        syncMissingVaultKeys({ vaultId: vid, authState, dispatch }).catch(() => {});
+      }
       await fetchDepartments();
     } catch (err) {
       showToast(err.response?.data?.message || 'Failed to add member', 'error');

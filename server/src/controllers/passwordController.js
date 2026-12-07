@@ -569,36 +569,48 @@ const getPasswordsByVault = async (req, res) => {
         orderBy: { createdAt: 'desc' },
       });
     } else {
-      // Query candidate folders where user has direct permission
+      // Query candidate folders where user has direct OR department permission
+      const memberDeptIds = await getUserDepartmentIds(req.user.id);
+      const deptIds = await getDepartmentIdsWithAncestors(memberDeptIds);
+
       const candidateFolders = await prisma.folder.findMany({
         where: {
           vaultId: req.params.vaultId,
           deletedAt: null,
-          permissions: {
-            some: {
-              userId: req.user.id,
-              accessLevel: { not: 'FORBIDDEN' },
+          OR: [
+            {
+              permissions: {
+                some: {
+                  userId: req.user.id,
+                  accessLevel: { not: 'FORBIDDEN' },
+                },
+              },
             },
-          },
+            ...(deptIds.length
+              ? [
+                  {
+                    departmentPermissions: {
+                      some: {
+                        departmentId: { in: deptIds },
+                        accessLevel: { notIn: ['FORBIDDEN', 'NOT_SET'] },
+                      },
+                    },
+                  },
+                ]
+              : []),
+          ],
         },
         select: {
           id: true,
-          blockedUserIds: true,
-          permissions: {
-            where: { userId: req.user.id },
-            select: { accessLevel: true },
-          },
         },
       });
 
       const accessibleFolderIds = [];
       for (const f of candidateFolders) {
-        const blocked = Array.isArray(f.blockedUserIds) ? f.blockedUserIds : [];
-        if (blocked.includes(req.user.id)) continue;
-        const directPerm = f.permissions?.[0];
-        if (directPerm && directPerm.accessLevel && directPerm.accessLevel !== 'FORBIDDEN') {
+        const effectiveFolderAccess = await getFolderAccess(f.id, req.user.id);
+        if (effectiveFolderAccess) {
           accessibleFolderIds.push(f.id);
-          folderAccessMap.set(f.id, directPerm.accessLevel);
+          folderAccessMap.set(f.id, effectiveFolderAccess);
         }
       }
       const folderIds = accessibleFolderIds;
@@ -1090,12 +1102,7 @@ const deletePassword = async (req, res) => {
     }
 
     const access = await getPasswordItemAccess(password, req.user.id);
-    const isCreator = password.createdById === req.user.id && ['ADMINISTRATOR', 'FULL_ACCESS', 'READ_WRITE'].includes(access);
-    const hasPermission = access && ['ADMINISTRATOR', 'FULL_ACCESS'].includes(access);
-
-    if (!hasPermission && !isCreator) {
-      return res.status(403).json({ message: 'Access denied' });
-    }
+    const vaultType = await getVaultType(password.vaultId);
 
     if (await isUnauthorizedPersonalVaultMutation(password, req.user.id)) {
       return res.status(403).json({
@@ -1103,10 +1110,15 @@ const deletePassword = async (req, res) => {
       });
     }
 
+    const hasPermission = access && ['ADMINISTRATOR', 'FULL_ACCESS'].includes(access);
+
+    if (!hasPermission) {
+      return res.status(403).json({ message: 'Access denied' });
+    }
+
     const subtreeIds = await collectSubtreeIds(req.params.id);
 
     const now = new Date();
-    const vaultType = await getVaultType(password.vaultId);
 
     await prisma.$transaction(async (tx) => {
       await tx.passwordEntry.updateMany({
@@ -1433,26 +1445,48 @@ const getTrash = async (req, res) => {
       return res.json(trash.map((pw) => toClientPassword(pw, req.user.id)));
     }
 
-    // Check folder permissions for non-admin users
+    // Check folder permissions (direct + department) for non-admin users
+    const memberDeptIds = await getUserDepartmentIds(req.user.id);
+    const deptIds = await getDepartmentIdsWithAncestors(memberDeptIds);
+
     const candidateFolders = await prisma.folder.findMany({
       where: {
         vaultId,
-        permissions: {
-          some: {
-            userId: req.user.id,
-            accessLevel: { in: ['ADMINISTRATOR', 'FULL_ACCESS'] },
+        OR: [
+          {
+            permissions: {
+              some: {
+                userId: req.user.id,
+                accessLevel: { in: ['ADMINISTRATOR', 'FULL_ACCESS'] },
+              },
+            },
           },
-        },
+          ...(deptIds.length
+            ? [
+                {
+                  departmentPermissions: {
+                    some: {
+                      departmentId: { in: deptIds },
+                      accessLevel: { in: ['ADMINISTRATOR', 'FULL_ACCESS'] },
+                    },
+                  },
+                },
+              ]
+            : []),
+        ],
       },
       select: {
         id: true,
-        blockedUserIds: true,
       },
     });
 
-    const accessibleFolderIds = candidateFolders
-      .filter((f) => !(Array.isArray(f.blockedUserIds) && f.blockedUserIds.includes(req.user.id)))
-      .map((f) => f.id);
+    const accessibleFolderIds = [];
+    for (const f of candidateFolders) {
+      const fAccess = await getFolderAccess(f.id, req.user.id);
+      if (fAccess && ['ADMINISTRATOR', 'FULL_ACCESS'].includes(fAccess)) {
+        accessibleFolderIds.push(f.id);
+      }
+    }
 
     if (!accessibleFolderIds.length) {
       return res.json([]);

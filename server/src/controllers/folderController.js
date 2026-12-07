@@ -322,20 +322,44 @@ const getFoldersByVault = async (req, res) => {
               },
             },
           },
+          departmentPermissions: {
+            include: {
+              department: { select: { id: true, name: true } },
+            },
+          },
         },
         orderBy: { createdAt: 'asc' },
       });
     } else {
+      const memberDeptIds = await getUserDepartmentIds(req.user.id);
+      const deptIds = await getDepartmentIdsWithAncestors(memberDeptIds);
+
       let candidateFolders = await prisma.folder.findMany({
         where: {
           vaultId: req.params.vaultId,
           deletedAt: null,
-          permissions: {
-            some: {
-              userId: req.user.id,
-              accessLevel: { not: 'FORBIDDEN' },
+          OR: [
+            {
+              permissions: {
+                some: {
+                  userId: req.user.id,
+                  accessLevel: { not: 'FORBIDDEN' },
+                },
+              },
             },
-          },
+            ...(deptIds.length
+              ? [
+                  {
+                    departmentPermissions: {
+                      some: {
+                        departmentId: { in: deptIds },
+                        accessLevel: { notIn: ['FORBIDDEN', 'NOT_SET'] },
+                      },
+                    },
+                  },
+                ]
+              : []),
+          ],
         },
         include: {
           vault: {
@@ -357,27 +381,23 @@ const getFoldersByVault = async (req, res) => {
               },
             },
           },
+          departmentPermissions: {
+            include: {
+              department: { select: { id: true, name: true } },
+            },
+          },
         },
         orderBy: { createdAt: 'asc' },
       });
 
-      // Apply blocked filtering (blocked users lose department-derived access)
-      if (candidateFolders.length) {
-        const fetchedBlocked = await prisma.folder.findMany({
-          where: { id: { in: candidateFolders.map((f) => f.id) } },
-          select: { id: true, blockedUserIds: true, permissions: { select: { userId: true, accessLevel: true } } },
-        });
-        const blockedMap = new Map(fetchedBlocked.map((f) => [f.id, f]));
-        folders = candidateFolders.filter((f) => {
-          const meta = blockedMap.get(f.id);
-          const blocked = Array.isArray(meta?.blockedUserIds) ? meta.blockedUserIds : [];
-          if (!blocked.includes(req.user.id)) return true;
-          const hasDirect = (meta?.permissions || []).some((p) => p.userId === req.user.id && p.accessLevel !== 'FORBIDDEN');
-          return hasDirect;
-        });
-      } else {
-        folders = [];
+      const resolved = [];
+      for (const f of candidateFolders) {
+        const effectiveAccess = await getFolderAccess(f.id, req.user.id);
+        if (effectiveAccess) {
+          resolved.push(f);
+        }
       }
+      folders = resolved;
     }
 
     const userId = req.user.id;
@@ -448,6 +468,11 @@ const getFolderById = async (req, res) => {
                 email: true,
               },
             },
+          },
+        },
+        departmentPermissions: {
+          include: {
+            department: { select: { id: true, name: true } },
           },
         },
         passwords: {
@@ -1104,12 +1129,20 @@ const getFolderTrash = async (req, res) => {
       return res.json(trash);
     }
 
-    // Check folder permissions for non-admin users
+    // Check folder permissions (direct + department) for non-admin users
+    const memberDeptIds = await getUserDepartmentIds(req.user.id);
+    const deptIds = await getDepartmentIdsWithAncestors(memberDeptIds);
+
     const candidateFolders = await prisma.folder.findMany({
       where: {
         vaultId,
         deletedAt: { not: null },
-        permissions: { some: { userId: req.user.id } },
+        OR: [
+          { permissions: { some: { userId: req.user.id } } },
+          ...(deptIds.length
+            ? [{ departmentPermissions: { some: { departmentId: { in: deptIds } } } }]
+            : []),
+        ],
       },
       include: {
         _count: {
