@@ -3,6 +3,8 @@ import {
   Search,
   Plus,
   ChevronRight,
+  ChevronDown,
+  Check,
   X,
   Lock,
   Folder,
@@ -23,12 +25,12 @@ import { hapticLight, hapticMedium } from '../../utils/haptics';
 import vaultixLogo from '../../assets/Vaultix1.png';
 
 const CATEGORIES = [
-  { id: 'ALL', label: 'All Items', icon: null },
+  { id: 'ALL', label: 'All', icon: null },
   { id: 'LOGINS', label: 'Logins', icon: KeyRound },
   { id: 'CARDS', label: 'Cards', icon: CreditCard },
   { id: 'NOTES', label: 'Notes', icon: FileText },
   { id: 'IDENTITIES', label: 'Identities', icon: UserCheck },
-  { id: 'SHARED', label: 'Shared with Me', icon: Share2 },
+  { id: 'SHARED', label: 'Shared', icon: Share2 },
 ];
 
 export default function MobileVaultsScreen({
@@ -55,6 +57,8 @@ export default function MobileVaultsScreen({
   const [search, setSearch] = useState('');
   const [selectedFilter, setSelectedFilter] = useState('ALL');
   const [showFilterMenu, setShowFilterMenu] = useState(false);
+  const [showFolderPicker, setShowFolderPicker] = useState(false);
+  const [folderSearch, setFolderSearch] = useState('');
   const [internalFolderId, setInternalFolderId] = useState('ALL');
 
   const activeFolderId = controlledFolderId !== undefined ? controlledFolderId : internalFolderId;
@@ -65,9 +69,26 @@ export default function MobileVaultsScreen({
 
   const isPersonal = selectedVault?.type === 'PERSONAL';
   const companyVaults = vaults.filter((v) => v.type !== 'PERSONAL');
-  const activeFolder = activeFolderId !== 'ALL' && activeFolderId !== 'NO_FOLDER'
-    ? folders.find((f) => f.id === activeFolderId)
-    : null;
+  const activeFolder =
+    activeFolderId !== 'ALL' && activeFolderId !== 'NO_FOLDER'
+      ? folders.find((f) => f.id === activeFolderId)
+      : null;
+
+  const folderCounts = useMemo(() => {
+    const map = new Map();
+    for (const p of passwords) {
+      if (p.folderId) {
+        map.set(p.folderId, (map.get(p.folderId) || 0) + 1);
+      }
+    }
+    return map;
+  }, [passwords]);
+
+  const filteredFolders = useMemo(() => {
+    const q = folderSearch.trim().toLowerCase();
+    if (!q) return folders;
+    return folders.filter((f) => f.name?.toLowerCase().includes(q));
+  }, [folders, folderSearch]);
 
   const filtered = useMemo(() => {
     let list = passwords;
@@ -100,6 +121,7 @@ export default function MobileVaultsScreen({
         p.name?.toLowerCase().includes(q) ||
         p.login?.toLowerCase().includes(q) ||
         p.url?.toLowerCase().includes(q) ||
+        p.folder?.name?.toLowerCase().includes(q) ||
         (p.tags || []).some((t) => {
           const name = typeof t === 'string' ? t : t?.tag?.name || t?.name;
           return name?.toLowerCase().includes(q);
@@ -107,107 +129,100 @@ export default function MobileVaultsScreen({
     );
   }, [passwords, search, selectedFilter, activeFolderId]);
 
+  const closeFolderPicker = () => {
+    setShowFolderPicker(false);
+    setFolderSearch('');
+  };
+
   return (
     <div className="flex flex-col min-h-full touch-pan-y bg-slate-50 dark:bg-slate-950 transition-colors duration-200">
-      {/* Streamlined Sticky Header & Controls (Option A: Modern Minimalist) */}
-      <div className="px-4 pt-3 pb-2.5 space-y-2 border-b border-slate-200/80 dark:border-slate-800/80 sticky top-0 bg-slate-50/95 dark:bg-slate-950/95 backdrop-blur-md z-30 transition-colors duration-200">
-        
-        {/* Row 1: Logo, Title & Quick Actions */}
+      {/* Compact 2-Row Sticky Header */}
+      <div className="px-4 pt-3 pb-2.5 space-y-2.5 border-b border-slate-200/80 dark:border-slate-800/80 sticky top-0 bg-slate-50/95 dark:bg-slate-950/95 backdrop-blur-md z-30 transition-colors duration-200">
+        {/* Row 1: Logo, Title & Compact Utility Icons */}
         <div className="flex items-center justify-between gap-2">
-          {/* Logo Squircle & Title */}
-          <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-8 h-8 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 p-1 flex items-center justify-center shadow-xs shrink-0">
               <img src={vaultixLogo} alt="Vaultix" className="w-full h-full object-contain" />
             </div>
             <div className="min-w-0">
-              <h1 className="text-base font-black tracking-tight text-slate-900 dark:text-white leading-tight">Vaults</h1>
-              <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-tight truncate">
-                {isPersonal ? 'Personal Vault' : selectedVault?.name || 'Company Vault'} &middot; {passwords.length} items
+              <h1 className="text-base font-black tracking-tight text-slate-900 dark:text-white leading-tight">
+                Vaults
+              </h1>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-tight truncate">
+                {isPersonal ? 'Personal Vault' : selectedVault?.name || 'Company Vault'} &middot;{' '}
+                {passwords.length} {passwords.length === 1 ? 'item' : 'items'}
               </p>
             </div>
           </div>
 
-          {/* Quick Header Actions */}
           <div className="flex items-center gap-1.5 shrink-0">
-            {/* Notifications Bell */}
             <button
               type="button"
               onClick={() => {
                 hapticLight();
                 onOpenNotifications?.();
               }}
-              className="w-8 h-8 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 flex items-center justify-center active:scale-95 transition shadow-xs relative"
+              className="w-9 h-9 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 flex items-center justify-center active:scale-95 transition shadow-xs relative"
               title="Notifications"
+              aria-label="Notifications"
             >
-              <Bell size={14} />
+              <Bell size={15} />
               {unreadCount > 0 && (
-                <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white dark:ring-slate-900" />
+                <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-white dark:ring-slate-900" />
               )}
             </button>
 
-            {/* Manage Folders Button */}
             <button
               type="button"
               onClick={() => {
                 hapticLight();
                 onOpenFolderManager?.();
               }}
-              className="w-8 h-8 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 flex items-center justify-center active:scale-95 transition shadow-xs"
+              className="w-9 h-9 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 flex items-center justify-center active:scale-95 transition shadow-xs"
               title="Manage Folders"
+              aria-label="Manage Folders"
             >
-              <Folder size={14} />
+              <Folder size={15} />
             </button>
 
-            {/* Trash Bin Button */}
             <button
               type="button"
               onClick={() => {
                 hapticLight();
                 onOpenTrash?.();
               }}
-              className="w-8 h-8 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 flex items-center justify-center active:scale-95 transition shadow-xs"
+              className="w-9 h-9 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 flex items-center justify-center active:scale-95 transition shadow-xs"
               title="Trash Bin"
+              aria-label="Trash Bin"
             >
-              <Trash2 size={14} />
-            </button>
-
-            {/* Primary Add New Item Button */}
-            <button
-              type="button"
-              onClick={() => {
-                hapticLight();
-                onAddNewItem?.();
-              }}
-              className="h-8 px-2.5 rounded-xl bg-indigo-600 text-white text-xs font-bold inline-flex items-center gap-1 shadow-md shadow-indigo-600/30 active:scale-95 transition ml-0.5"
-              title="Add New Item"
-            >
-              <Plus size={14} />
-              <span>New</span>
+              <Trash2 size={15} />
             </button>
           </div>
         </div>
 
-        {/* Row 2: Sleek Full-Width Segmented Switcher */}
-        <div className="grid grid-cols-2 p-1 rounded-2xl bg-slate-200/70 dark:bg-slate-900 border border-slate-300/50 dark:border-slate-800 text-xs font-bold shadow-inner">
+        {/* Row 2: Compact Segmented Vault Switcher */}
+        <div className="grid grid-cols-2 p-1 rounded-2xl bg-slate-200/75 dark:bg-slate-900 border border-slate-300/50 dark:border-slate-800 text-xs font-bold shadow-inner">
           <button
             type="button"
             onClick={() => {
               hapticMedium();
               onSelectVault?.('PERSONAL');
             }}
-            className={`py-1.5 px-3 rounded-xl flex items-center justify-center gap-1.5 text-xs font-bold transition-all active:scale-95 ${
+            className={`py-1.5 px-2.5 rounded-xl flex items-center justify-center gap-1.5 text-xs font-bold transition-all active:scale-95 ${
               isPersonal
                 ? 'bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-xs'
                 : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
             <Lock size={12} className={isPersonal ? 'text-indigo-600 dark:text-indigo-400' : ''} />
-            <span>Personal Vault</span>
-            <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-              isPersonal
-                ? 'bg-indigo-50 dark:bg-indigo-950/80 text-indigo-600 dark:text-indigo-400'
-                : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
-            }`}>
+            <span>Personal</span>
+            <span
+              className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
+                isPersonal
+                  ? 'bg-indigo-50 dark:bg-indigo-950/80 text-indigo-600 dark:text-indigo-400'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+              }`}
+            >
               {personalCount}
             </span>
           </button>
@@ -218,19 +233,21 @@ export default function MobileVaultsScreen({
               hapticMedium();
               onSelectVault?.('COMPANY');
             }}
-            className={`py-1.5 px-3 rounded-xl flex items-center justify-center gap-1.5 text-xs font-bold transition-all active:scale-95 ${
+            className={`py-1.5 px-2.5 rounded-xl flex items-center justify-center gap-1.5 text-xs font-bold transition-all active:scale-95 ${
               !isPersonal
                 ? 'bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400 shadow-xs'
                 : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
             <Building size={12} className={!isPersonal ? 'text-indigo-600 dark:text-indigo-400' : ''} />
-            <span>Company Vault</span>
-            <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
-              !isPersonal
-                ? 'bg-indigo-50 dark:bg-indigo-950/80 text-indigo-600 dark:text-indigo-400'
-                : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
-            }`}>
+            <span>Company</span>
+            <span
+              className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
+                !isPersonal
+                  ? 'bg-indigo-50 dark:bg-indigo-950/80 text-indigo-600 dark:text-indigo-400'
+                  : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+              }`}
+            >
               {companyCount}
             </span>
           </button>
@@ -238,8 +255,8 @@ export default function MobileVaultsScreen({
 
         {/* Sub-switcher for multiple company vaults if present */}
         {!isPersonal && companyVaults.length > 1 && (
-          <div className="flex items-center justify-between px-1 text-[11px] bg-slate-100/60 dark:bg-slate-900/60 py-1 px-2.5 rounded-lg">
-            <span className="text-slate-400 font-semibold">Workspace Vault:</span>
+          <div className="flex items-center justify-between text-[11px] bg-slate-100/80 dark:bg-slate-900/70 py-1 px-2.5 rounded-lg">
+            <span className="text-slate-500 dark:text-slate-400 font-semibold">Workspace Vault:</span>
             <select
               value={selectedVault?.id || ''}
               onChange={(e) => {
@@ -252,7 +269,11 @@ export default function MobileVaultsScreen({
               className="text-xs font-bold text-indigo-600 dark:text-indigo-400 bg-transparent border-none p-0 outline-none cursor-pointer max-w-[190px] truncate"
             >
               {companyVaults.map((v) => (
-                <option key={v.id} value={v.id} className="text-slate-900 bg-white dark:bg-slate-900 dark:text-white">
+                <option
+                  key={v.id}
+                  value={v.id}
+                  className="text-slate-900 bg-white dark:bg-slate-900 dark:text-white"
+                >
                   {v.name}
                 </option>
               ))}
@@ -260,10 +281,13 @@ export default function MobileVaultsScreen({
           </div>
         )}
 
-        {/* Row 2: Unified Search & Filter Bar */}
+        {/* Unified Search + Icon-Only Filter */}
         <div className="flex items-center gap-2">
-          <div className="relative flex-1">
-            <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" />
+          <div className="relative flex-1 min-w-0">
+            <Search
+              size={15}
+              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500"
+            />
             <input
               type="text"
               value={search}
@@ -276,125 +300,90 @@ export default function MobileVaultsScreen({
                 type="button"
                 onClick={() => setSearch('')}
                 className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-white"
+                aria-label="Clear search"
               >
                 <X size={14} />
               </button>
             )}
           </div>
 
-          {/* Category Filter Toggle Button */}
           <button
             type="button"
             onClick={() => {
               hapticLight();
-              setShowFilterMenu(!showFilterMenu);
+              setShowFilterMenu((prev) => !prev);
             }}
-            className={`h-9 px-2.5 rounded-xl border text-xs font-bold flex items-center gap-1.5 transition shadow-xs shrink-0 ${
+            className={`w-9 h-9 rounded-xl border flex items-center justify-center transition shadow-xs shrink-0 relative ${
               selectedFilter !== 'ALL' || showFilterMenu
                 ? 'bg-indigo-600 text-white border-indigo-600 shadow-indigo-600/20'
                 : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             }`}
-            title="Filter items"
+            title="Filter by item type"
+            aria-label="Filter by item type"
           >
-            <SlidersHorizontal size={14} />
-            <span className="text-[11px]">
-              {selectedFilter === 'ALL' ? 'Filter' : selectedFilter.toLowerCase()}
-            </span>
+            <SlidersHorizontal size={15} />
+            {selectedFilter !== 'ALL' && !showFilterMenu && (
+              <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-white" />
+            )}
           </button>
         </div>
 
-        {/* Expandable Category Filter Pills (When filter button is tapped or non-ALL selected) */}
-        {showFilterMenu && (
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs no-scrollbar animate-fadeIn">
-            {CATEGORIES.map((cat) => {
-              const active = selectedFilter === cat.id;
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => {
-                    hapticLight();
-                    if (cat.id === 'SHARED') {
-                      onOpenSharedWithMe?.();
-                    } else {
-                      setSelectedFilter(cat.id);
-                    }
-                  }}
-                  className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap transition flex items-center gap-1 ${
-                    active
-                      ? 'bg-indigo-600 text-white shadow-xs'
-                      : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-800'
-                  }`}
-                >
-                  {cat.icon && <cat.icon size={11} />}
-                  <span>{cat.id === 'ALL' ? `All (${passwords.length})` : cat.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        )}
-
-        {/* Row 3: Single Horizontal Pill Bar for Folders */}
-        {folders.length > 0 && (
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 text-xs no-scrollbar pt-0.5">
+        {/* Single Compact Chip Row: Folder Picker Trigger + Quick Type Chips */}
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 text-xs no-scrollbar">
+          {folders.length > 0 && (
             <button
               type="button"
               onClick={() => {
                 hapticLight();
-                setActiveFolderId('ALL');
+                setShowFolderPicker(true);
               }}
-              className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap transition shrink-0 ${
-                activeFolderId === 'ALL'
-                  ? 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 shadow-xs'
-                  : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-800 shadow-xs hover:border-slate-300'
+              className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap flex items-center gap-1.5 transition shrink-0 ${
+                activeFolder
+                  ? 'bg-indigo-600 text-white shadow-xs shadow-indigo-600/25'
+                  : 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 shadow-xs'
               }`}
             >
-              All Folders
+              <Folder size={12} />
+              <span className="max-w-[140px] truncate">
+                {activeFolder ? activeFolder.name : 'All Folders'}
+              </span>
+              <ChevronDown size={12} />
             </button>
-            {folders.map((f) => {
-              const active = activeFolderId === f.id;
-              const count = passwords.filter((p) => p.folderId === f.id).length;
-              return (
-                <button
-                  key={f.id}
-                  type="button"
-                  onClick={() => {
-                    hapticLight();
-                    setActiveFolderId(f.id);
-                  }}
-                  className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap flex items-center gap-1.5 transition shrink-0 ${
-                    active
-                      ? 'bg-indigo-600 text-white shadow-xs shadow-indigo-600/30'
-                      : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-800 shadow-xs hover:border-slate-300'
-                  }`}
-                >
-                  <Folder size={12} className={active ? 'text-white' : 'text-indigo-500 dark:text-indigo-400'} />
-                  <span>{f.name}</span>
-                  <span className={`text-[10px] ${active ? 'text-indigo-100' : 'text-slate-400'}`}>({count})</span>
-                </button>
-              );
-            })}
-            <button
-              type="button"
-              onClick={() => {
-                hapticLight();
-                onOpenFolderManager?.();
-              }}
-              className="px-2.5 py-1 rounded-full text-[11px] font-semibold text-slate-500 dark:text-slate-400 border border-dashed border-slate-300 dark:border-slate-700 hover:border-indigo-400 hover:text-indigo-600 flex items-center gap-1 whitespace-nowrap shrink-0 transition"
-              title="Add Folder"
-            >
-              <Plus size={11} />
-              <span>Folder</span>
-            </button>
-          </div>
-        )}
+          )}
+
+          {(showFilterMenu ? CATEGORIES : CATEGORIES.slice(0, 4).concat(CATEGORIES[5])).map((cat) => {
+            const active = selectedFilter === cat.id;
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => {
+                  hapticLight();
+                  if (cat.id === 'SHARED') {
+                    onOpenSharedWithMe?.();
+                  } else {
+                    setSelectedFilter(cat.id);
+                  }
+                }}
+                className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap transition flex items-center gap-1 shrink-0 ${
+                  active
+                    ? 'bg-indigo-600 text-white shadow-xs'
+                    : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-800'
+                }`}
+              >
+                {cat.icon && <cat.icon size={11} />}
+                <span>{cat.id === 'ALL' ? `All (${passwords.length})` : cat.label}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Item List */}
-      <div className="flex-1 px-4 py-3 space-y-2 pb-28">
-        {/* Active Folder Banner (Compact strip when folder selected) */}
+      <div className="flex-1 px-4 py-3 space-y-2.5 pb-32">
+        {/* Active Folder Banner */}
         {activeFolder && (
-          <div className="p-2.5 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200/80 dark:border-indigo-800/60 flex items-center justify-between gap-2 animate-fadeIn mb-1 shadow-xs">
+          <div className="p-2.5 rounded-2xl bg-indigo-50/80 dark:bg-indigo-950/40 border border-indigo-200/80 dark:border-indigo-800/60 flex items-center justify-between gap-2 animate-fadeIn mb-1 shadow-xs">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="w-7 h-7 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-xs">
                 <Folder size={14} />
@@ -415,7 +404,6 @@ export default function MobileVaultsScreen({
             </div>
 
             <div className="flex items-center gap-1 shrink-0">
-              {/* If Company Vault: Members and Share shortcuts */}
               {!isPersonal && (
                 <>
                   <button
@@ -445,7 +433,6 @@ export default function MobileVaultsScreen({
                 </>
               )}
 
-              {/* Close/Reset Active Folder */}
               <button
                 type="button"
                 onClick={() => {
@@ -454,6 +441,7 @@ export default function MobileVaultsScreen({
                 }}
                 className="w-6 h-6 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-white flex items-center justify-center transition"
                 title="Exit folder view"
+                aria-label="Exit folder view"
               >
                 <X size={14} />
               </button>
@@ -468,78 +456,283 @@ export default function MobileVaultsScreen({
               <Search size={20} />
             </div>
             <p className="text-xs font-semibold text-slate-700 dark:text-slate-300">No matching items</p>
-            <p className="text-[11px] text-slate-400 dark:text-slate-500">Try adjusting your filters or search query</p>
+            <p className="text-[11px] text-slate-400 dark:text-slate-500">
+              Try adjusting your folder, filter, or search query
+            </p>
           </div>
         ) : (
-          /* Credentials Cards */
-          filtered.map((item) => (
-            <div
-              key={item.id}
-              onClick={() => {
-                hapticLight();
-                onOpenItem(item);
-              }}
-              className="p-3.5 rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800/80 hover:border-indigo-400 dark:hover:border-slate-700 flex items-center justify-between cursor-pointer active:scale-98 transition shadow-xs hover:shadow-md"
-            >
-              <div className="flex items-center gap-3 min-w-0 flex-1">
-                <ItemServiceIcon name={item.name} type={item.type} size="md" />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate">
-                      {item.name}
-                    </h4>
-                    {item.isSensitive && (
-                      <Lock size={11} className="text-amber-500 dark:text-amber-400 shrink-0" />
-                    )}
-                  </div>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono truncate max-w-[210px]">
-                    {item.login || item.folder?.name || item.type || 'Login'}
-                  </p>
-                  {item.tags && item.tags.length > 0 && (
-                    <div className="flex items-center gap-1 mt-1 flex-wrap">
-                      {item.tags.slice(0, 2).map((t, idx) => {
-                        const name = typeof t === 'string' ? t : t?.tag?.name || t?.name;
-                        if (!name) return null;
-                        return (
-                          <span
-                            key={idx}
-                            className="inline-flex items-center text-[9px] font-semibold px-1.5 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 border border-indigo-200/50 dark:border-indigo-800/50 max-w-[90px] truncate"
-                          >
-                            #{name}
-                          </span>
-                        );
-                      })}
-                      {item.tags.length > 2 && (
-                        <span className="text-[9px] font-semibold text-slate-400">
-                          +{item.tags.length - 2}
+          /* Clean Modern Credential Cards */
+          filtered.map((item) => {
+            const isAutofillOnly = item.canViewSecrets === false;
+            return (
+              <div
+                key={item.id}
+                onClick={() => {
+                  hapticLight();
+                  onOpenItem(item);
+                }}
+                className="p-3.5 rounded-2xl bg-white dark:bg-slate-900/90 border border-slate-200/80 dark:border-slate-800/80 hover:border-indigo-400 dark:hover:border-slate-700 flex items-center justify-between cursor-pointer active:scale-[0.99] transition shadow-xs hover:shadow-md"
+              >
+                <div className="flex items-center gap-3 min-w-0 flex-1">
+                  <ItemServiceIcon name={item.name} type={item.type} size="md" />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <h4 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate">
+                        {item.name}
+                      </h4>
+                      {isAutofillOnly ? (
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/70 text-[9px] font-bold shrink-0">
+                          <Lock size={9} />
+                          <span>Autofill Only</span>
                         </span>
+                      ) : (
+                        item.isSensitive && (
+                          <Lock size={11} className="text-amber-500 dark:text-amber-400 shrink-0" />
+                        )
                       )}
                     </div>
+
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono truncate mt-0.5">
+                      {item.login || item.folder?.name || item.type || 'Login'}
+                    </p>
+
+                    {activeFolderId === 'ALL' && item.folder?.name && item.login && (
+                      <div className="mt-1">
+                        <span className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 max-w-[180px] truncate">
+                          <Folder size={9} className="shrink-0 text-slate-400" />
+                          <span className="truncate">{item.folder.name}</span>
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1.5 shrink-0 ml-2">
+                  {!isAutofillOnly && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        hapticMedium();
+                        onQuickCopy(item);
+                      }}
+                      className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-indigo-50 dark:bg-slate-800 dark:hover:bg-indigo-950/60 text-slate-500 hover:text-indigo-600 dark:text-slate-400 dark:hover:text-indigo-400 flex items-center justify-center border border-slate-200/80 dark:border-slate-800 active:scale-90 transition"
+                      title="Copy"
+                      aria-label="Copy"
+                    >
+                      <Copy size={13} />
+                    </button>
                   )}
+                  <ChevronRight size={16} className="text-slate-400 dark:text-slate-500" />
                 </div>
               </div>
-
-              <div className="flex items-center gap-1.5 shrink-0 ml-2">
-                {/* Sleek Modern Copy Icon Button */}
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    hapticMedium();
-                    onQuickCopy(item);
-                  }}
-                  className="w-8 h-8 rounded-xl bg-slate-100 hover:bg-indigo-50 dark:bg-slate-800 dark:hover:bg-indigo-950/60 text-slate-500 hover:text-indigo-600 dark:text-slate-400 dark:hover:text-indigo-400 flex items-center justify-center border border-slate-200/80 dark:border-slate-800 active:scale-90 transition"
-                  title="Copy"
-                  aria-label="Copy"
-                >
-                  <Copy size={13} />
-                </button>
-                <ChevronRight size={16} className="text-slate-400 dark:text-slate-500" />
-              </div>
-            </div>
-          ))
+            );
+          })
         )}
       </div>
+
+      {/* Thumb-Friendly Floating "+ New" Action Button */}
+      <button
+        type="button"
+        onClick={() => {
+          hapticMedium();
+          onAddNewItem?.();
+        }}
+        className="fixed bottom-24 right-4 z-30 h-11 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-lg shadow-indigo-600/35 active:scale-95 transition"
+        title="Add New Item"
+        aria-label="Add New Item"
+      >
+        <Plus size={16} />
+        <span>New</span>
+      </button>
+
+      {/* Searchable Folder Picker Bottom Sheet */}
+      {showFolderPicker && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end justify-center animate-fadeIn"
+          onClick={closeFolderPicker}
+        >
+          <div
+            className="w-full max-w-md bg-white dark:bg-slate-900 rounded-t-3xl border-t border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col max-h-[78vh]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Drag Handle */}
+            <div className="flex justify-center pt-2.5 pb-1">
+              <div className="w-10 h-1 rounded-full bg-slate-300 dark:bg-slate-700" />
+            </div>
+
+            {/* Sheet Header */}
+            <div className="px-4 py-2.5 flex items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800">
+              <h3 className="text-sm font-black text-slate-900 dark:text-white">Select Folder</h3>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    hapticLight();
+                    closeFolderPicker();
+                    onOpenFolderManager?.();
+                  }}
+                  className="px-2.5 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 text-[11px] font-bold inline-flex items-center gap-1 active:scale-95 transition"
+                >
+                  <Plus size={12} />
+                  <span>New Folder</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={closeFolderPicker}
+                  className="w-8 h-8 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 flex items-center justify-center"
+                  aria-label="Close folder picker"
+                >
+                  <X size={15} />
+                </button>
+              </div>
+            </div>
+
+            {/* Folder Search */}
+            <div className="px-4 pt-3 pb-2">
+              <div className="relative">
+                <Search
+                  size={14}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500"
+                />
+                <input
+                  type="text"
+                  value={folderSearch}
+                  onChange={(e) => setFolderSearch(e.target.value)}
+                  placeholder={`Search ${folders.length} folders...`}
+                  className="w-full pl-9 pr-8 py-2 rounded-xl bg-slate-100/80 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white placeholder-slate-400 outline-none focus:border-indigo-500 transition"
+                />
+                {folderSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setFolderSearch('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400"
+                    aria-label="Clear folder search"
+                  >
+                    <X size={13} />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Scrollable Folder Rows */}
+            <div className="flex-1 overflow-y-auto px-4 pb-6 space-y-1.5">
+              {!folderSearch.trim() && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    hapticLight();
+                    setActiveFolderId('ALL');
+                    closeFolderPicker();
+                  }}
+                  className={`w-full p-3 rounded-2xl border flex items-center justify-between gap-2 text-left transition ${
+                    activeFolderId === 'ALL'
+                      ? 'bg-indigo-50/80 dark:bg-indigo-950/40 border-indigo-300 dark:border-indigo-700'
+                      : 'bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800'
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-8 h-8 rounded-xl bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 flex items-center justify-center shrink-0">
+                      <Folder size={14} />
+                    </div>
+                    <div>
+                      <p className="text-xs font-bold text-slate-900 dark:text-white">All Folders</p>
+                      <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                        {passwords.length} {passwords.length === 1 ? 'item' : 'items'}
+                      </p>
+                    </div>
+                  </div>
+                  {activeFolderId === 'ALL' && (
+                    <Check size={16} className="text-indigo-600 dark:text-indigo-400 shrink-0" />
+                  )}
+                </button>
+              )}
+
+              {filteredFolders.length === 0 ? (
+                <p className="text-center text-xs text-slate-400 py-8">No matching folders</p>
+              ) : (
+                filteredFolders.map((f) => {
+                  const selected = activeFolderId === f.id;
+                  const count = folderCounts.get(f.id) || 0;
+                  return (
+                    <div
+                      key={f.id}
+                      onClick={() => {
+                        hapticLight();
+                        setActiveFolderId(f.id);
+                        closeFolderPicker();
+                      }}
+                      className={`w-full p-3 rounded-2xl border flex items-center justify-between gap-2 cursor-pointer transition ${
+                        selected
+                          ? 'bg-indigo-50/80 dark:bg-indigo-950/40 border-indigo-300 dark:border-indigo-700'
+                          : 'bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                        <div
+                          className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+                            selected
+                              ? 'bg-indigo-600 text-white'
+                              : 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400'
+                          }`}
+                        >
+                          <Folder size={14} />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-xs font-bold text-slate-900 dark:text-white leading-snug break-words">
+                            {f.name}
+                          </p>
+                          <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                            {count} {count === 1 ? 'item' : 'items'}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1 shrink-0">
+                        {!isPersonal && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                hapticLight();
+                                closeFolderPicker();
+                                onOpenFolderMembers?.(f);
+                              }}
+                              className="w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center"
+                              title="Folder Members"
+                              aria-label="Folder Members"
+                            >
+                              <Users size={12} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                hapticLight();
+                                closeFolderPicker();
+                                onOpenShareFolder?.(f);
+                              }}
+                              className="w-7 h-7 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center"
+                              title="Share Folder"
+                              aria-label="Share Folder"
+                            >
+                              <Share2 size={12} />
+                            </button>
+                          </>
+                        )}
+                        {selected && (
+                          <Check size={16} className="text-indigo-600 dark:text-indigo-400 ml-0.5" />
+                        )}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
