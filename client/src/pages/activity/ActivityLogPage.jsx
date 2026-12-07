@@ -35,6 +35,7 @@ import { fetchActivityLogs } from '../../features/vault/vaultSlice';
 import api from '../../services/api';
 import {
   formatItemAction,
+  formatActivitySummary,
   getActionBadge,
   getActionIcon,
   resolveItemType,
@@ -66,6 +67,8 @@ const TYPE_FILTERS = [
   { label: 'User / Admin', value: 'USER' },
   { label: 'Security & 2FA', value: 'SECURITY' },
   { label: 'Approval', value: 'APPROVAL' },
+  { label: 'System Settings', value: 'POLICY' },
+  { label: 'Import / Export', value: 'IMPORT_EXPORT' },
 ];
 
 const VAULT_SCOPE_FILTERS = [
@@ -529,11 +532,15 @@ function ActivityLogPage() {
   const filteredLogs = useMemo(() => {
     const list = activityLogs.filter((log) => {
       const q = search.toLowerCase();
+      const formattedAction = formatAction(log.action, log.metadata, log).toLowerCase();
+      const summaryText = formatActivitySummary(log).toLowerCase();
       const matchesSearch =
         !q ||
         log.user?.email?.toLowerCase().includes(q) ||
         log.user?.fullName?.toLowerCase().includes(q) ||
         log.action?.toLowerCase().includes(q) ||
+        formattedAction.includes(q) ||
+        summaryText.includes(q) ||
         log.targetId?.toLowerCase().includes(q) ||
         log.metadata?.currentName?.toLowerCase?.().includes(q) ||
         log.metadata?.historicalName?.toLowerCase?.().includes(q) ||
@@ -551,9 +558,13 @@ function ActivityLogPage() {
       let matchesType = true;
       if (typeFilter !== 'ALL') {
         if (typeFilter === 'SECURITY') {
-          matchesType = ['ENABLE_2FA', 'DISABLE_2FA', 'VERIFY_EMAIL', 'REVOKE_SESSION', 'LOGIN', 'REGISTER', 'POLICY'].some((a) =>
+          matchesType = ['ENABLE_2FA', 'DISABLE_2FA', 'VERIFY_EMAIL', 'REVOKE_SESSION', 'LOGIN', 'REGISTER', 'RESET_PASSWORD'].some((a) =>
             log.action?.includes(a)
           );
+        } else if (typeFilter === 'POLICY') {
+          matchesType = log.action?.includes('POLICY') || log.targetType === 'POLICY';
+        } else if (typeFilter === 'IMPORT_EXPORT') {
+          matchesType = log.action?.includes('IMPORT') || log.action?.includes('EXPORT');
         } else if (typeFilter === 'APPROVAL') {
           matchesType =
             log.action?.includes('APPROVAL') ||
@@ -1129,7 +1140,8 @@ function ActivityLogPage() {
                             const typeBadge = getItemTypeBadge(itemType);
                             const rawName = log.metadata?.currentName || log.metadata?.name;
                             const isRawIdOnly = !rawName && log.targetId;
-                            const displayName = rawName || (isRawIdOnly ? `Item (${log.targetId.slice(0, 8)}...)` : '-');
+                            const displayName = rawName || (isRawIdOnly ? `${log.targetType || 'Record'} (${log.targetId.slice(0, 8)}...)` : '-');
+                            const readableSummary = formatActivitySummary(log);
                             const userName = log.user?.fullName || log.user?.email || 'User';
                             const hasRenameAudit = Boolean(
                               log.metadata?.renamed ||
@@ -1169,6 +1181,12 @@ function ActivityLogPage() {
                                         </span>
                                       )}
                                     </div>
+
+                                    {readableSummary && (
+                                      <p className="text-[11px] text-slate-600 dark:text-slate-300 truncate mt-0.5">
+                                        {readableSummary}
+                                      </p>
+                                    )}
 
                                     {/* Clean, calm 2nd line metadata */}
                                     <div className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 font-mono truncate mt-0.5">

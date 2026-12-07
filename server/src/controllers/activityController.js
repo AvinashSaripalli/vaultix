@@ -47,43 +47,122 @@ const getAllActivityLogs = async (req, res) => {
         )
       : logs;
 
-    const passwordTargetIds = [
-      ...new Set(
-        filtered
-          .filter(
-            (l) => l.targetType === 'PasswordEntry' || (l.targetId && l.targetId.startsWith('PWD-'))
-          )
-          .map((l) => l.targetId)
-          .filter(Boolean)
-      ),
-    ];
+    const passwordTargetIds = new Set();
+    const folderTargetIds = new Set();
+    const vaultTargetIds = new Set();
+    const deptTargetIds = new Set();
+    const userTargetIds = new Set();
 
-    if (passwordTargetIds.length > 0) {
-      const items = await prisma.passwordEntry.findMany({
-        where: { id: { in: passwordTargetIds } },
-        select: { id: true, type: true, name: true },
-      });
-      const itemMap = new Map(items.map((i) => [i.id, i]));
-      for (const log of filtered) {
-        if (log.targetId && itemMap.has(log.targetId)) {
-          const item = itemMap.get(log.targetId);
-          const meta = log.metadata || {};
-          const currentName = item.name;
-          const historicalName = meta.name;
-          const wasRenamed = Boolean(historicalName && currentName && historicalName !== currentName);
+    for (const l of filtered) {
+      if (!l.targetId) continue;
+      if (l.targetType === 'PasswordEntry' || l.targetId.startsWith('PWD-')) {
+        passwordTargetIds.add(l.targetId);
+      } else if (l.targetType === 'Folder' || l.targetId.startsWith('FLD-')) {
+        folderTargetIds.add(l.targetId);
+      } else if (l.targetType === 'Vault' || l.targetId.startsWith('VLT-')) {
+        vaultTargetIds.add(l.targetId);
+      } else if (l.targetType === 'Department' || l.targetId.startsWith('DEPT-')) {
+        deptTargetIds.add(l.targetId);
+      } else if (l.targetType === 'User' || l.targetId.startsWith('USR-')) {
+        userTargetIds.add(l.targetId);
+      }
+    }
 
-          log.metadata = {
-            ...meta,
-            itemType: meta.itemType || item.type,
-            currentName,
-            ...(wasRenamed
-              ? {
-                  wasRenamed: true,
-                  historicalName,
-                }
-              : {}),
-          };
-        }
+    const [items, folders, vaults, depts, targetUsers] = await Promise.all([
+      passwordTargetIds.size > 0
+        ? prisma.passwordEntry.findMany({
+            where: { id: { in: [...passwordTargetIds] } },
+            select: { id: true, type: true, name: true },
+          })
+        : [],
+      folderTargetIds.size > 0
+        ? prisma.folder.findMany({
+            where: { id: { in: [...folderTargetIds] } },
+            select: { id: true, name: true },
+          })
+        : [],
+      vaultTargetIds.size > 0
+        ? prisma.vault.findMany({
+            where: { id: { in: [...vaultTargetIds] } },
+            select: { id: true, name: true, type: true },
+          })
+        : [],
+      deptTargetIds.size > 0
+        ? prisma.department.findMany({
+            where: { id: { in: [...deptTargetIds] } },
+            select: { id: true, name: true },
+          })
+        : [],
+      userTargetIds.size > 0
+        ? prisma.user.findMany({
+            where: { id: { in: [...userTargetIds] } },
+            select: { id: true, fullName: true, email: true },
+          })
+        : [],
+    ]);
+
+    const itemMap = new Map(items.map((i) => [i.id, i]));
+    const folderMap = new Map(folders.map((f) => [f.id, f]));
+    const vaultMap = new Map(vaults.map((v) => [v.id, v]));
+    const deptMap = new Map(depts.map((d) => [d.id, d]));
+    const userMap = new Map(targetUsers.map((u) => [u.id, u]));
+
+    for (const log of filtered) {
+      const meta = log.metadata || {};
+      if (log.targetType === 'POLICY' || log.action === 'UPDATE_ORGANIZATION_POLICY') {
+        log.metadata = {
+          ...meta,
+          name: meta.name || 'System Settings',
+          currentName: 'System Settings',
+        };
+      } else if (log.targetId && itemMap.has(log.targetId)) {
+        const item = itemMap.get(log.targetId);
+        const currentName = item.name;
+        const historicalName = meta.name;
+        const wasRenamed = Boolean(historicalName && currentName && historicalName !== currentName);
+
+        log.metadata = {
+          ...meta,
+          itemType: meta.itemType || item.type,
+          currentName,
+          ...(wasRenamed
+            ? {
+                wasRenamed: true,
+                historicalName,
+              }
+            : {}),
+        };
+      } else if (log.targetId && folderMap.has(log.targetId)) {
+        const f = folderMap.get(log.targetId);
+        log.metadata = {
+          ...meta,
+          currentName: f.name,
+          name: meta.name || f.name,
+        };
+      } else if (log.targetId && vaultMap.has(log.targetId)) {
+        const v = vaultMap.get(log.targetId);
+        log.metadata = {
+          ...meta,
+          currentName: v.name,
+          name: meta.name || v.name,
+          vaultType: meta.vaultType || v.type,
+        };
+      } else if (log.targetId && deptMap.has(log.targetId)) {
+        const d = deptMap.get(log.targetId);
+        log.metadata = {
+          ...meta,
+          currentName: d.name,
+          name: meta.name || d.name,
+        };
+      } else if (log.targetId && userMap.has(log.targetId)) {
+        const u = userMap.get(log.targetId);
+        const uLabel = u.fullName || u.email;
+        log.metadata = {
+          ...meta,
+          currentName: uLabel,
+          name: meta.name || uLabel,
+          targetUserEmail: meta.targetUserEmail || u.email,
+        };
       }
     }
 

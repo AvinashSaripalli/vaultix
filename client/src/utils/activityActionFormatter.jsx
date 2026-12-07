@@ -262,18 +262,26 @@ export function formatItemAction(action, metadata = {}, log = null) {
     case 'COPY_PASSWORD': return 'Copy Password';
     case 'AUTOFILL_PASSWORD': return 'Autofill Login';
     case 'SHARE_PASSWORD': return 'Share Credential';
+    case 'UPDATE_PASSWORD_SHARE_PERMISSION': return 'Update Share Access';
     case 'REVOKE_PASSWORD_SHARE': return 'Revoke Credential Share';
     case 'MOVE_PASSWORD': return 'Move Credential';
     case 'EXPORT_PASSWORDS': return 'Export Passwords';
+    case 'IMPORT_PASSWORDS': return 'Import Passwords';
+    case 'EMPTY_TRASH': return 'Empty Trash';
+    case 'BATCH_WRAP_KEYS': return 'Sync Encryption Keys';
     case 'CREATE_VAULT': return 'Create Vault';
     case 'UPDATE_VAULT': return 'Update Vault';
     case 'DELETE_VAULT': return 'Delete Vault';
-    case 'UNSHARE_VAULT': return 'Unshare Vault';
-    case 'IMPORT_PASSWORDS': return 'Import Passwords';
     case 'SHARE_VAULT': return 'Share Vault';
+    case 'UPDATE_VAULT_ACCESS': return 'Update Vault Access';
+    case 'UNSHARE_VAULT': return 'Unshare Vault';
     case 'CREATE_USER': return 'Create User';
     case 'UPDATE_USER': return 'Update User';
     case 'DELETE_USER': return 'Delete User';
+    case 'REGISTER': return 'Register Account';
+    case 'FORGOT_PASSWORD': return 'Request Password Reset';
+    case 'RESET_PASSWORD': return 'Reset Password';
+    case 'CHANGE_MASTER_PASSWORD': return 'Change Master Password';
     case 'CREATE_DEPARTMENT': return 'Create Department';
     case 'UPDATE_DEPARTMENT': return 'Update Department';
     case 'DELETE_DEPARTMENT': return 'Delete Department';
@@ -286,7 +294,7 @@ export function formatItemAction(action, metadata = {}, log = null) {
     case 'DISABLE_2FA': return 'Disable 2FA';
     case 'VERIFY_EMAIL': return 'Verify Email';
     case 'REVOKE_SESSION': return 'Revoke Session';
-    case 'UPDATE_ORGANIZATION_POLICY': return 'Update Org Policy';
+    case 'UPDATE_ORGANIZATION_POLICY': return 'Update System Settings';
     case 'CREATE_APPROVAL_REQUEST': return 'Create Approval Request';
     case 'APPROVE_REQUEST': return 'Approve Request';
     case 'REJECT_REQUEST': return 'Reject Request';
@@ -446,4 +454,86 @@ export function getItemTypeBadge(itemType) {
         className: 'bg-slate-100 text-slate-700 border border-slate-200/60 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
       };
   }
+}
+
+const ACCESS_READABLE = {
+  ADMINISTRATOR: 'Folder Manager',
+  FULL_ACCESS: 'Full Access',
+  READ_WRITE: 'Read & Write',
+  READ_ONLY: 'Read Only',
+  AUTOFILL_ONLY: 'Autofill Only',
+  FORBIDDEN: 'Forbidden',
+};
+
+const POLICY_KEY_LABELS = {
+  requireTwoFactor: 'Mandatory 2FA',
+  maxVaultTimeoutMinutes: 'Max Vault Timeout',
+  minMasterPasswordLength: 'Min Master Password Length',
+  requireMasterPasswordSpecial: 'Special Char Requirement',
+  clipboardTimeoutSeconds: 'Clipboard Auto-Clear',
+  requireDualAdminApproval: 'Dual-Admin Approval',
+  allowPersonalVaultExport: 'Personal Vault Export',
+  restrictReadOnlyToAutofill: 'Read-Only Masking',
+  allowSelfRegistration: 'Self-Registration',
+  maxFailedLoginAttempts: 'Max Failed Logins',
+  lockoutDurationMinutes: 'Lockout Duration',
+  extensionNonStrictSubdomain: 'Subdomain Matching',
+  extensionPortMatching: 'Port Matching',
+  allowMobileScreenshots: 'Mobile Screenshots',
+  enableEmailNotifications: 'Email Alerts',
+  sessionRetentionDays: 'Session Retention',
+  notificationRetentionDays: 'Notification Retention',
+  customBannerEnabled: 'Org Banner',
+  customBannerText: 'Banner Message',
+};
+
+/**
+ * Produces a concise, plain-English explanation of what happened in an activity log.
+ */
+export function formatActivitySummary(log) {
+  if (!log) return '';
+  const meta = log.metadata || {};
+  const action = log.action || '';
+  const accessLabel = meta.accessLevel ? ACCESS_READABLE[meta.accessLevel] || meta.accessLevel : null;
+  const targetUser = meta.sharedWithName || meta.sharedWithEmail || meta.memberName || meta.memberEmail || meta.targetUserEmail;
+
+  if (action === 'UPDATE_ORGANIZATION_POLICY' && meta.changes && typeof meta.changes === 'object') {
+    const keys = Object.keys(meta.changes)
+      .filter((k) => k !== 'updatedById')
+      .map((k) => POLICY_KEY_LABELS[k] || k);
+    if (keys.length > 0) {
+      const preview = keys.slice(0, 3).join(', ');
+      return keys.length > 3 ? `Changed: ${preview} +${keys.length - 3} more` : `Changed: ${preview}`;
+    }
+  }
+
+  if (
+    ['SHARE_PASSWORD', 'UPDATE_PASSWORD_SHARE_PERMISSION', 'SHARE_FOLDER', 'UPDATE_FOLDER_PERMISSION', 'GRANT_DEPARTMENT_ACCESS'].includes(
+      action
+    )
+  ) {
+    const parts = [];
+    if (targetUser) parts.push(`User: ${targetUser}`);
+    if (meta.departmentName) parts.push(`Dept: ${meta.departmentName}`);
+    if (accessLabel) parts.push(`Access: ${accessLabel}`);
+    if (parts.length > 0) return parts.join(' • ');
+  }
+
+  if (action === 'AUTOFILL_PASSWORD' && (meta.domain || meta.url)) {
+    return `Autofilled on ${meta.domain || meta.url} via Extension`;
+  }
+
+  if (action === 'EXPORT_PASSWORDS' && meta.itemCount !== undefined) {
+    return `Exported ${meta.itemCount} items (${String(meta.format || 'csv').toUpperCase()})`;
+  }
+
+  if (action === 'IMPORT_PASSWORDS' && meta.importedCount !== undefined) {
+    return `Imported ${meta.importedCount} items`;
+  }
+
+  if (meta.title && action.includes('APPROV')) {
+    return meta.title;
+  }
+
+  return '';
 }
