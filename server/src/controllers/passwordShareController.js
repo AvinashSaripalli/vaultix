@@ -14,8 +14,8 @@ const ACCESS_LEVEL_LABELS = {
 };
 
 const getShareAccessLabel = (accessLevel, vaultType) => {
-  if (vaultType === 'PERSONAL' && accessLevel === 'READ_WRITE') {
-    return 'View & Copy';
+  if (vaultType === 'PERSONAL' && ['READ_WRITE', 'FULL_ACCESS'].includes(accessLevel)) {
+    return 'Read Only';
   }
   return ACCESS_LEVEL_LABELS[accessLevel] || accessLevel;
 };

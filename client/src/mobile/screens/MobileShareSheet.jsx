@@ -426,7 +426,9 @@ export default function MobileShareSheet({
                   const isUpdating = updatingShareId === share.id;
                   const rawAccess = share.accessLevel || 'READ_ONLY';
                   const shareAccess =
-                    isPersonal && rawAccess === 'FULL_ACCESS' ? 'READ_WRITE' : rawAccess;
+                    isPersonal && ['FULL_ACCESS', 'READ_WRITE'].includes(rawAccess)
+                      ? 'READ_ONLY'
+                      : rawAccess;
                   const accessMeta = getShareAccessMeta(shareAccess, { isPersonal });
 
                   return (

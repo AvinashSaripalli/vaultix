@@ -478,7 +478,10 @@ function SharePasswordModal({
                   <div className="flex items-start gap-2 text-emerald-800 dark:text-emerald-300">
                     <ShieldCheck size={15} className="shrink-0 mt-0.5" />
                     <p className="text-[11px] leading-relaxed">
-                      <strong>Zero-Knowledge E2EE:</strong> This item is wrapped using the recipient's public key. They can only see this item; the parent folder remains private.
+                      <strong>Zero-Knowledge E2EE:</strong>{' '}
+                      {isPersonal
+                        ? 'This item is wrapped using the recipient’s public key. Only the selected recipients can decrypt this personal item.'
+                        : 'This item is wrapped using the recipient’s public key. They can only see this item; the parent folder remains private.'}
                     </p>
                   </div>
                 </div>
@@ -526,7 +529,9 @@ function SharePasswordModal({
                       const isUpdating = updatingShareId === share.id;
                       const rawAccess = share.accessLevel || 'READ_ONLY';
                       const shareAccess =
-                        isPersonal && rawAccess === 'FULL_ACCESS' ? 'READ_WRITE' : rawAccess;
+                        isPersonal && ['FULL_ACCESS', 'READ_WRITE'].includes(rawAccess)
+                          ? 'READ_ONLY'
+                          : rawAccess;
                       const accessMeta = getShareAccessMeta(shareAccess, { isPersonal });
 
                       return (
@@ -598,7 +603,7 @@ function SharePasswordModal({
                   </div>
                 )}
 
-                {activeShares.length > 0 && (
+                {!isPersonal && activeShares.length > 0 && (
                   <p className="mt-2 text-[11px] text-slate-400 dark:text-slate-500">
                     Folder/vault permissions still apply if they already grant a user higher access than their direct item share.
                   </p>

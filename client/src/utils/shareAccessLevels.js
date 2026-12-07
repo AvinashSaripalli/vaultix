@@ -45,16 +45,8 @@ export const PERSONAL_SHARE_ACCESS_LEVELS = [
     value: 'READ_ONLY',
     label: 'Read Only',
     shortLabel: 'Read Only',
-    description: 'View and copy this credential (cannot edit or re-share).',
+    description: 'View, copy, and autofill this credential (cannot edit or re-share).',
     badgeClass: SHARE_ACCESS_LEVELS[1].badgeClass,
-  },
-  {
-    value: 'READ_WRITE',
-    label: 'View & Copy',
-    shortLabel: 'View & Copy',
-    description:
-      'Recipient can view, copy, and autofill this credential (Personal Vault items cannot be edited by recipients).',
-    badgeClass: SHARE_ACCESS_LEVELS[2].badgeClass,
   },
 ];
 
@@ -86,10 +78,10 @@ export const getShareAccessMeta = (level = 'READ_ONLY', { isPersonal = false } =
   }
 
   if (isPersonal) {
-    const normalized = level === 'FULL_ACCESS' ? 'READ_WRITE' : level;
+    const normalized = ['FULL_ACCESS', 'READ_WRITE'].includes(level) ? 'READ_ONLY' : level;
     return (
       PERSONAL_SHARE_ACCESS_LEVELS.find((opt) => opt.value === normalized) ||
-      PERSONAL_SHARE_ACCESS_LEVELS[0]
+      PERSONAL_SHARE_ACCESS_LEVELS[1]
     );
   }
 
