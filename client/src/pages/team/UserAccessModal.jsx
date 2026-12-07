@@ -27,22 +27,27 @@ import { showToast } from '../../utils/toast';
 
 const ACCESS_LEVEL_CONFIG = {
   ADMINISTRATOR: {
-    label: 'Administrator',
+    label: 'Folder Manager',
     icon: Crown,
     badgeClass: 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/40 dark:text-purple-300 dark:border-purple-800',
   },
   FULL_ACCESS: {
-    label: 'Full access',
+    label: 'Full Access',
     icon: ShieldCheck,
     badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800',
   },
   READ_WRITE: {
-    label: 'Read and write',
+    label: 'Read & Write',
     icon: PencilLine,
     badgeClass: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800',
   },
   READ_ONLY: {
-    label: 'Read only',
+    label: 'Read Only',
+    icon: Eye,
+    badgeClass: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800',
+  },
+  AUTOFILL_ONLY: {
+    label: 'Autofill Only',
     icon: Eye,
     badgeClass: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800',
   },
@@ -54,10 +59,11 @@ const ACCESS_LEVEL_CONFIG = {
 };
 
 const ACCESS_OPTIONS = [
-  { value: 'READ_ONLY', label: 'Read only' },
-  { value: 'READ_WRITE', label: 'Read and write' },
-  { value: 'FULL_ACCESS', label: 'Full access' },
-  { value: 'ADMINISTRATOR', label: 'Administrator' },
+  { value: 'AUTOFILL_ONLY', label: 'Autofill Only' },
+  { value: 'READ_ONLY', label: 'Read Only' },
+  { value: 'READ_WRITE', label: 'Read & Write' },
+  { value: 'FULL_ACCESS', label: 'Full Access' },
+  { value: 'ADMINISTRATOR', label: 'Folder Manager' },
   { value: 'FORBIDDEN', label: 'Forbidden' },
 ];
 

@@ -1,15 +1,23 @@
 export const SHARE_ACCESS_LEVELS = [
   {
-    value: 'READ_ONLY',
-    label: 'Read Only (Autofill Only)',
-    shortLabel: 'Read Only',
-    description: 'Autofill only via extension; secrets stay hidden under org policy.',
+    value: 'AUTOFILL_ONLY',
+    label: 'Autofill Only',
+    shortLabel: 'Autofill Only',
+    description: 'Autofill via Chrome Extension on saved URL only; secrets stay hidden in portal.',
     badgeClass:
       'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/70',
   },
   {
+    value: 'READ_ONLY',
+    label: 'Read Only',
+    shortLabel: 'Read Only',
+    description: 'View and copy secrets (cannot edit or re-share).',
+    badgeClass:
+      'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-800/70',
+  },
+  {
     value: 'READ_WRITE',
-    label: 'Read & Write (Can Edit)',
+    label: 'Read & Write',
     shortLabel: 'Read & Write',
     description: 'View, copy, autofill, and edit this credential.',
     badgeClass:
@@ -27,11 +35,18 @@ export const SHARE_ACCESS_LEVELS = [
 
 export const PERSONAL_SHARE_ACCESS_LEVELS = [
   {
-    value: 'READ_ONLY',
-    label: 'Read Only (Autofill Only)',
-    shortLabel: 'Read Only',
-    description: 'Autofill only via extension; secrets stay hidden under org policy.',
+    value: 'AUTOFILL_ONLY',
+    label: 'Autofill Only',
+    shortLabel: 'Autofill Only',
+    description: 'Autofill via Chrome Extension on saved URL only; secrets stay hidden in portal.',
     badgeClass: SHARE_ACCESS_LEVELS[0].badgeClass,
+  },
+  {
+    value: 'READ_ONLY',
+    label: 'Read Only',
+    shortLabel: 'Read Only',
+    description: 'View and copy this credential (cannot edit or re-share).',
+    badgeClass: SHARE_ACCESS_LEVELS[1].badgeClass,
   },
   {
     value: 'READ_WRITE',
@@ -39,7 +54,7 @@ export const PERSONAL_SHARE_ACCESS_LEVELS = [
     shortLabel: 'View & Copy',
     description:
       'Recipient can view, copy, and autofill this credential (Personal Vault items cannot be edited by recipients).',
-    badgeClass: SHARE_ACCESS_LEVELS[1].badgeClass,
+    badgeClass: SHARE_ACCESS_LEVELS[2].badgeClass,
   },
 ];
 

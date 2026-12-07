@@ -620,7 +620,7 @@ const getPasswordsByVault = async (req, res) => {
       resolvedVaultAccess = vaultAccess;
       const hasVaultLevelAccess =
         vaultAccess &&
-        ['ADMINISTRATOR', 'FULL_ACCESS', 'READ_WRITE', 'READ_ONLY'].includes(vaultAccess);
+        ['ADMINISTRATOR', 'FULL_ACCESS', 'READ_WRITE', 'READ_ONLY', 'AUTOFILL_ONLY'].includes(vaultAccess);
 
       const orConditions = [];
       if (folderIds.length > 0) {
@@ -672,7 +672,7 @@ const getPasswordsByVault = async (req, res) => {
         : pw.createdById === userId
           ? 'ADMINISTRATOR'
           : resolvedVaultAccess;
-      const canViewSecrets = !(restrictReadOnly && effectiveAccess === 'READ_ONLY');
+      const canViewSecrets = effectiveAccess !== 'AUTOFILL_ONLY';
       return toClientPassword(pw, userId, canViewSecrets, effectiveAccess);
     });
 
@@ -716,7 +716,7 @@ const getPasswordById = async (req, res) => {
     }
 
     const access = await getPasswordItemAccess(password, req.user.id);
-    if (!access || !['ADMINISTRATOR', 'READ_WRITE', 'READ_ONLY', 'FULL_ACCESS'].includes(access)) {
+    if (!access || !['ADMINISTRATOR', 'READ_WRITE', 'READ_ONLY', 'AUTOFILL_ONLY', 'FULL_ACCESS'].includes(access)) {
       return res.status(403).json({ message: 'Access denied' });
     }
 
@@ -740,9 +740,7 @@ const getPasswordById = async (req, res) => {
 
     const allWrappedKeys = password.wrappedKeys || {};
     const { wrappedKeys, ...passwordData } = password;
-    const policy = await getEffectiveOrganizationPolicy();
-    const restrictReadOnly = policy?.restrictReadOnlyToAutofill !== false;
-    const canViewSecrets = !(restrictReadOnly && access === 'READ_ONLY');
+    const canViewSecrets = access !== 'AUTOFILL_ONLY';
 
     res.json({
       ...passwordData,
@@ -1535,7 +1533,7 @@ const logCopyPassword = async (req, res) => {
       },
     });
 
-    const hasAccess = hasItemAccess && ['ADMINISTRATOR', 'READ_WRITE', 'READ_ONLY', 'FULL_ACCESS'].includes(hasItemAccess);
+    const hasAccess = hasItemAccess && ['ADMINISTRATOR', 'READ_WRITE', 'READ_ONLY', 'AUTOFILL_ONLY', 'FULL_ACCESS'].includes(hasItemAccess);
 
     if (!hasAccess && !hasShare) {
       return res.status(403).json({ message: 'Access denied' });
@@ -1604,7 +1602,7 @@ const logViewPassword = async (req, res) => {
       },
     });
 
-    const hasAccess = hasItemAccess && ['ADMINISTRATOR', 'READ_WRITE', 'READ_ONLY', 'FULL_ACCESS'].includes(hasItemAccess);
+    const hasAccess = hasItemAccess && ['ADMINISTRATOR', 'READ_WRITE', 'READ_ONLY', 'AUTOFILL_ONLY', 'FULL_ACCESS'].includes(hasItemAccess);
 
     if (!hasAccess && !hasShare) {
       return res.status(403).json({ message: 'Access denied' });
@@ -1682,7 +1680,7 @@ const getPasswordActivity = async (req, res) => {
     const isAuthorized =
       isOwner ||
       (hasItemAccess &&
-      ['ADMINISTRATOR', 'READ_WRITE', 'READ_ONLY', 'FULL_ACCESS'].includes(hasItemAccess));
+      ['ADMINISTRATOR', 'READ_WRITE', 'READ_ONLY', 'AUTOFILL_ONLY', 'FULL_ACCESS'].includes(hasItemAccess));
 
     if (!isAuthorized && !hasShare) {
       return res.status(403).json({ message: 'Access denied' });
@@ -1993,11 +1991,9 @@ const getPasswordRevisions = async (req, res) => {
       return res.status(403).json({ message: 'Access denied' });
     }
 
-    const policy = await getEffectiveOrganizationPolicy();
-    const restrictReadOnly = policy?.restrictReadOnlyToAutofill !== false;
-    if (restrictReadOnly && access === 'READ_ONLY') {
+    if (access === 'AUTOFILL_ONLY') {
       return res.status(403).json({
-        message: 'Version history is disabled under the Read-Only Autofill-Only security policy.',
+        message: 'Version history is disabled under Autofill-Only access.',
       });
     }
 

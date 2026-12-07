@@ -11,7 +11,7 @@ const {
 const { revokeWrappedKeysForUser } = require('../utils/wrappedKeys');
 const { sortFoldersAsc } = require('../utils/sortFolders');
 
-const ALLOWED_VAULT_ACCESS_LEVELS = ['READ_ONLY', 'READ_WRITE', 'FULL_ACCESS', 'ADMINISTRATOR'];
+const ALLOWED_VAULT_ACCESS_LEVELS = ['AUTOFILL_ONLY', 'READ_ONLY', 'READ_WRITE', 'FULL_ACCESS', 'ADMINISTRATOR'];
 
 const makeSlug = (name) =>
   name

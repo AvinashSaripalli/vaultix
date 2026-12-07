@@ -4,11 +4,12 @@ const createNotification = require('../utils/createNotification');
 const { getPasswordItemAccess, isSuperAdminUser } = require('../utils/permissions');
 const { getEffectiveOrganizationPolicy } = require('../utils/organizationPolicy');
 
-const VALID_ITEM_SHARE_LEVELS = ['READ_ONLY', 'READ_WRITE', 'FULL_ACCESS'];
-const PERSONAL_VALID_SHARE_LEVELS = ['READ_ONLY', 'READ_WRITE'];
+const VALID_ITEM_SHARE_LEVELS = ['AUTOFILL_ONLY', 'READ_ONLY', 'READ_WRITE', 'FULL_ACCESS'];
+const PERSONAL_VALID_SHARE_LEVELS = ['AUTOFILL_ONLY', 'READ_ONLY', 'READ_WRITE'];
 const ACCESS_LEVEL_LABELS = {
-  READ_ONLY: 'Read Only (Autofill Only)',
-  READ_WRITE: 'Read & Write (Can Edit)',
+  AUTOFILL_ONLY: 'Autofill Only',
+  READ_ONLY: 'Read Only',
+  READ_WRITE: 'Read & Write',
   FULL_ACCESS: 'Full Access',
 };
 
@@ -21,10 +22,10 @@ const getShareAccessLabel = (accessLevel, vaultType) => {
 
 const validateItemShareAccessLevel = (password, accessLevel) => {
   if (!VALID_ITEM_SHARE_LEVELS.includes(accessLevel)) {
-    return 'Invalid access level. Allowed values: READ_ONLY, READ_WRITE, FULL_ACCESS';
+    return 'Invalid access level. Allowed values: AUTOFILL_ONLY, READ_ONLY, READ_WRITE, FULL_ACCESS';
   }
   if (password?.vault?.type === 'PERSONAL' && !PERSONAL_VALID_SHARE_LEVELS.includes(accessLevel)) {
-    return 'Personal Vault shares only support READ_ONLY or READ_WRITE (View & Copy)';
+    return 'Personal Vault shares only support AUTOFILL_ONLY, READ_ONLY, or READ_WRITE (View & Copy)';
   }
   return null;
 };
@@ -60,7 +61,7 @@ const sharePassword = async (req, res) => {
 
     if (!VALID_ITEM_SHARE_LEVELS.includes(accessLevel)) {
       return res.status(400).json({
-        message: 'Invalid access level. Allowed values: READ_ONLY, READ_WRITE, FULL_ACCESS',
+        message: 'Invalid access level. Allowed values: AUTOFILL_ONLY, READ_ONLY, READ_WRITE, FULL_ACCESS',
       });
     }
 
@@ -266,15 +267,8 @@ const getSharedWithMe = async (req, res) => {
           : share.accessLevel || 'READ_ONLY';
 
         let canViewSecrets = true;
-        if (!superAdmin && restrictReadOnly) {
-          const hasWritableAccess = [
-            'ADMINISTRATOR',
-            'FULL_ACCESS',
-            'READ_WRITE',
-          ].includes(effectiveAccess);
-          if (!hasWritableAccess) {
-            canViewSecrets = false;
-          }
+        if (!superAdmin && effectiveAccess === 'AUTOFILL_ONLY') {
+          canViewSecrets = false;
         }
         return {
           ...share,
@@ -446,7 +440,7 @@ const updatePasswordSharePermission = async (req, res) => {
 
     if (!VALID_ITEM_SHARE_LEVELS.includes(accessLevel)) {
       return res.status(400).json({
-        message: 'Invalid access level. Allowed values: READ_ONLY, READ_WRITE, FULL_ACCESS',
+        message: 'Invalid access level. Allowed values: AUTOFILL_ONLY, READ_ONLY, READ_WRITE, FULL_ACCESS',
       });
     }
 

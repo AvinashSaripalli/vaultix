@@ -58,7 +58,7 @@ function VaultSidebar() {
     if (!direct) return dept;
     if (!dept) return direct;
 
-    const RANK = { READ_ONLY: 0, READ_WRITE: 1, FULL_ACCESS: 2, ADMINISTRATOR: 3 };
+    const RANK = { AUTOFILL_ONLY: 0, READ_ONLY: 1, READ_WRITE: 2, FULL_ACCESS: 3, ADMINISTRATOR: 4 };
     const getRank = (lvl) => RANK[lvl] ?? -1;
     return getRank(direct) >= getRank(dept) ? direct : dept;
   })();

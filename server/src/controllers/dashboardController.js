@@ -58,12 +58,13 @@ const getAccessibleCompanyScope = async (user) => {
   const DEPT_TO_FOLDER_MAP = {
     NOT_SET: null,
     FORBIDDEN: null,
+    AUTOFILL_ONLY: 'AUTOFILL_ONLY',
     READ_ONLY: 'READ_ONLY',
     READ_WRITE: 'READ_WRITE',
     FULL_ACCESS: 'FULL_ACCESS',
     ADMINISTRATOR: 'ADMINISTRATOR',
   };
-  const LEVEL_RANK = { READ_ONLY: 0, READ_WRITE: 1, FULL_ACCESS: 2, ADMINISTRATOR: 3 };
+  const LEVEL_RANK = { AUTOFILL_ONLY: 0, READ_ONLY: 1, READ_WRITE: 2, FULL_ACCESS: 3, ADMINISTRATOR: 4 };
   const getHighest = (levels) =>
     levels.reduce((best, lvl) => (!best || (lvl && LEVEL_RANK[lvl] > LEVEL_RANK[best]) ? lvl : best), null);
 

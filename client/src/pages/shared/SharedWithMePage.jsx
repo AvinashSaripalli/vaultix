@@ -479,7 +479,7 @@ function SharedWithMePage() {
                         const shareAccessMeta = getShareAccessMeta(
                           item.effectiveAccess ||
                             item.accessLevel ||
-                            (item.canViewSecrets === false ? 'READ_ONLY' : 'READ_WRITE'),
+                            (item.canViewSecrets === false ? 'AUTOFILL_ONLY' : 'READ_WRITE'),
                           { isPersonal: !isCompany }
                         );
 

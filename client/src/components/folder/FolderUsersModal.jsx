@@ -64,7 +64,7 @@ function FolderUsersModal({ open, onClose, folderId, folderName, onSaved }) {
 
   const currentUserAccess = (() => {
     if (user?.role === 'SUPER_ADMIN' || isPersonalOwner) return 'ADMINISTRATOR';
-    const RANK = { READ_ONLY: 0, READ_WRITE: 1, FULL_ACCESS: 2, ADMINISTRATOR: 3 };
+    const RANK = { AUTOFILL_ONLY: 0, READ_ONLY: 1, READ_WRITE: 2, FULL_ACCESS: 3, ADMINISTRATOR: 4 };
     const getRank = (lvl) => RANK[lvl] ?? -1;
     const direct = currentUserPermission?.accessLevel || null;
     const dept = currentUserDeptMember?.accessLevel || null;

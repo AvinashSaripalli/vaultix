@@ -1,18 +1,17 @@
-import { Ban, Crown, Eye, PencilLine, ShieldCheck } from 'lucide-react';
+import { Ban, Crown, Eye, Lock, PencilLine, ShieldCheck } from 'lucide-react';
 
 /**
  * Shared definitions for Company Vault folder access levels, UI labels,
  * and plain-English capability descriptions.
  */
 export const getFolderAccessOptions = ({
-  restrictReadOnlyToAutofill = true,
   includeForbidden = true,
 } = {}) => {
   const options = [
     {
       value: 'ADMINISTRATOR',
-      label: 'Folder Admin',
-      shortLabel: 'Admin',
+      label: 'Folder Manager',
+      shortLabel: 'Manager',
       description: 'Full item control, manage members/departments, rename or delete folder',
       icon: Crown,
       color: 'text-amber-600 bg-amber-50 dark:bg-amber-950/60',
@@ -27,31 +26,35 @@ export const getFolderAccessOptions = ({
     },
     {
       value: 'READ_WRITE',
-      label: 'Editor (Read & Write)',
-      shortLabel: 'Editor',
-      description: 'View, autofill, create & edit items (cannot delete, share, or view trash)',
+      label: 'Read & Write',
+      shortLabel: 'Read & Write',
+      description: 'View, copy, autofill, create & edit items (cannot delete, share, or view trash)',
       icon: PencilLine,
       color: 'text-indigo-600 bg-indigo-50 dark:bg-indigo-950/60',
     },
     {
       value: 'READ_ONLY',
-      label: restrictReadOnlyToAutofill
-        ? 'Autofill Only (Read Only)'
-        : 'View Only (Read Only)',
-      shortLabel: restrictReadOnlyToAutofill ? 'Autofill Only' : 'View Only',
-      description: restrictReadOnlyToAutofill
-        ? 'Autofill via Chrome Extension on saved URL; secrets stay hidden'
-        : 'View and copy items only (cannot edit, delete, or share)',
+      label: 'Read Only',
+      shortLabel: 'Read Only',
+      description: 'View & copy secrets and history (cannot edit, delete, or share)',
       icon: Eye,
       color: 'text-sky-600 bg-sky-50 dark:bg-sky-950/60',
+    },
+    {
+      value: 'AUTOFILL_ONLY',
+      label: 'Autofill Only',
+      shortLabel: 'Autofill Only',
+      description: 'Autofill via Chrome Extension on saved URL only; secrets stay hidden in portal',
+      icon: Lock,
+      color: 'text-amber-600 bg-amber-50 dark:bg-amber-950/60',
     },
   ];
 
   if (includeForbidden) {
     options.push({
       value: 'FORBIDDEN',
-      label: 'Blocked (Forbidden)',
-      shortLabel: 'Blocked',
+      label: 'Forbidden',
+      shortLabel: 'Forbidden',
       description: 'Explicitly deny all access to this folder and its items',
       icon: Ban,
       color: 'text-rose-600 bg-rose-50 dark:bg-rose-950/60',

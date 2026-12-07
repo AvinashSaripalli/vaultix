@@ -170,7 +170,7 @@ function VaultPage() {
     if (!direct) return dept;
     if (!dept) return direct;
 
-    const RANK = { READ_ONLY: 0, READ_WRITE: 1, FULL_ACCESS: 2, ADMINISTRATOR: 3 };
+    const RANK = { AUTOFILL_ONLY: 0, READ_ONLY: 1, READ_WRITE: 2, FULL_ACCESS: 3, ADMINISTRATOR: 4 };
     const getRank = (lvl) => RANK[lvl] ?? -1;
     return getRank(direct) >= getRank(dept) ? direct : dept;
   })();
@@ -939,13 +939,13 @@ function VaultPage() {
                     </span>
                   )}
                   {!isFolderForbidden &&
-                    selectedFolderAccess === 'READ_ONLY' &&
+                    selectedFolderAccess === 'AUTOFILL_ONLY' &&
                     (selectedFolder
                       ? folderPasswords.some((p) => p.canViewSecrets === false)
                       : passwords.some((p) => p.canViewSecrets === false)) && (
                       <span
                         className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/80 shadow-xs"
-                        title="Passwords and sensitive fields are hidden by organization policy. Use the Vaultix Chrome extension to autofill."
+                        title="Passwords and sensitive fields are hidden under Autofill-Only access. Use the Vaultix Chrome extension to autofill."
                       >
                         <Lock size={12} className="text-amber-600 dark:text-amber-400" />
                         Autofill-Only Access

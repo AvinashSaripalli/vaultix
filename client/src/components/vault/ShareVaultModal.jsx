@@ -143,6 +143,7 @@ function ShareVaultModal({ open, onClose, vaultId }) {
               onChange={(e) => setAccessLevel(e.target.value)}
               className="w-full border border-slate-300 bg-white text-slate-800 dark:bg-slate-700 dark:text-slate-100 dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
             >
+              <option value="AUTOFILL_ONLY">Autofill only</option>
               <option value="READ_ONLY">Read only</option>
               <option value="READ_WRITE">Read and write</option>
               <option value="FULL_ACCESS">Full access</option>

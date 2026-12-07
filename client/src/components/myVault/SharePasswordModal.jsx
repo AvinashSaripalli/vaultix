@@ -465,6 +465,15 @@ function SharePasswordModal({
                   {getShareAccessMeta(accessLevel, { isPersonal }).description}
                 </p>
 
+                {accessLevel === 'AUTOFILL_ONLY' &&
+                  !['LOGIN', 'BANK_ACCOUNT', 'CARD'].includes(password?.type) && (
+                    <div className="mt-2 rounded-xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 p-2.5">
+                      <p className="text-[11px] leading-relaxed text-amber-800 dark:text-amber-300">
+                        <strong>Note:</strong> Secure Notes, Identities, and Documents do not have login URLs for browser autofill. Recipients with <strong>Autofill Only</strong> will not be able to view or copy secret fields in the portal. Choose <strong>Read Only</strong> if they should view this item.
+                      </p>
+                    </div>
+                  )}
+
                 <div className="mt-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/25 border border-emerald-200/70 dark:border-emerald-800/50 p-2.5">
                   <div className="flex items-start gap-2 text-emerald-800 dark:text-emerald-300">
                     <ShieldCheck size={15} className="shrink-0 mt-0.5" />

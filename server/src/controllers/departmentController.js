@@ -21,7 +21,7 @@ const pruneRevokedDepartmentKeys = async ({ folderIds, userIds }) => {
   }
 };
 
-const ALLOWED_ACCESS_LEVELS = ['NOT_SET', 'FORBIDDEN', 'READ_ONLY', 'READ_WRITE', 'FULL_ACCESS', 'ADMINISTRATOR'];
+const ALLOWED_ACCESS_LEVELS = ['NOT_SET', 'FORBIDDEN', 'AUTOFILL_ONLY', 'READ_ONLY', 'READ_WRITE', 'FULL_ACCESS', 'ADMINISTRATOR'];
 const VALID_MEMBER_ROLES = ['MANAGER', 'MEMBER'];
 
 const logActivity = async (userId, action, targetType, targetId, metadata) => {

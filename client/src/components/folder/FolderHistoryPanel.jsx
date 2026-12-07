@@ -161,7 +161,7 @@ function formatAccess(access) {
   switch (access) {
     case 'ADMINISTRATOR':
     case 'ADMIN':
-      return 'Administrator';
+      return 'Folder Manager';
     case 'FULL_ACCESS':
     case 'MANAGER':
       return 'Full access';
@@ -171,6 +171,8 @@ function formatAccess(access) {
     case 'READ_ONLY':
     case 'VIEWER':
       return 'Read only';
+    case 'AUTOFILL_ONLY':
+      return 'Autofill only';
     default:
       return access || '-';
   }

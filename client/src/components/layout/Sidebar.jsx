@@ -543,7 +543,7 @@ function Sidebar() {
                                   if (!directAccess && !deptAccess) return null;
                                   if (!directAccess) return deptAccess;
                                   if (!deptAccess) return directAccess;
-                                  const getRank = (lvl) => ({ READ_ONLY: 0, READ_WRITE: 1, FULL_ACCESS: 2, ADMINISTRATOR: 3 }[lvl] ?? -1);
+                                  const getRank = (lvl) => ({ AUTOFILL_ONLY: 0, READ_ONLY: 1, READ_WRITE: 2, FULL_ACCESS: 3, ADMINISTRATOR: 4 }[lvl] ?? -1);
                                   return getRank(directAccess) >= getRank(deptAccess) ? directAccess : deptAccess;
                                 })();
                                 const folderAccess = isSuperAdmin(user)

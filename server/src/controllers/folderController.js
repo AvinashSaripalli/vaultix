@@ -16,6 +16,7 @@ const generateId = require('../utils/generateId');
 const { sortFoldersAsc } = require('../utils/sortFolders');
 
 const ALLOWED_ACCESS_LEVELS = [
+  'AUTOFILL_ONLY',
   'READ_ONLY',
   'READ_WRITE',
   'FULL_ACCESS',

@@ -398,6 +398,7 @@ enum Role {
 }
 
 enum FolderAccessLevel {
+  AUTOFILL_ONLY
   READ_ONLY
   READ_WRITE
   FULL_ACCESS
@@ -412,6 +413,7 @@ enum VaultType {
 }
 
 enum VaultAccessLevel {
+  AUTOFILL_ONLY
   READ_ONLY
   READ_WRITE
   FULL_ACCESS
@@ -426,6 +428,7 @@ enum DepartmentRole {
 enum DepartmentAccessLevel {
   NOT_SET
   FORBIDDEN
+  AUTOFILL_ONLY
   READ_ONLY
   READ_WRITE
   FULL_ACCESS
