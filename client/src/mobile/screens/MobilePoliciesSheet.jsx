@@ -75,7 +75,7 @@ export default function MobilePoliciesSheet({ isOpen, onClose }) {
         restrictReadOnlyToAutofill,
       }, authHeaders);
       hapticSuccess();
-      setSuccess('Organization policies updated successfully.');
+      setSuccess('System settings updated successfully.');
       setTimeout(() => setSuccess(''), 3000);
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to save policies');
@@ -99,7 +99,7 @@ export default function MobilePoliciesSheet({ isOpen, onClose }) {
               <ShieldCheck size={16} />
             </div>
             <div>
-              <h2 className="text-sm font-black text-slate-900 dark:text-white">Organization Policies</h2>
+              <h2 className="text-sm font-black text-slate-900 dark:text-white">System Settings</h2>
               <p className="text-[10px] text-slate-400">Security enforcement for workspace members</p>
             </div>
           </div>
@@ -131,7 +131,7 @@ export default function MobilePoliciesSheet({ isOpen, onClose }) {
           {loading ? (
             <div className="py-12 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
               <RefreshCw size={16} className="animate-spin text-indigo-500" />
-              <span>Loading organization policy...</span>
+              <span>Loading system settings...</span>
             </div>
           ) : (
             <div className="space-y-3">
@@ -229,7 +229,7 @@ export default function MobilePoliciesSheet({ isOpen, onClose }) {
                 disabled={saving}
                 className="w-full py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-bold text-xs active:scale-98 transition shadow-md shadow-indigo-600/20"
               >
-                {saving ? 'Saving Policies...' : 'Save Organization Policy'}
+                {saving ? 'Saving Settings...' : 'Save System Settings'}
               </button>
             </div>
           )}

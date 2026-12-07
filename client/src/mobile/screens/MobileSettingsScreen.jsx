@@ -383,8 +383,8 @@ export default function MobileSettingsScreen({
                 <div className="flex items-center gap-2.5">
                   <ShieldCheck size={16} className="text-indigo-600 dark:text-indigo-400" />
                   <div>
-                    <p className="font-bold text-slate-900 dark:text-white">Organization Security Policies</p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">Password rules &amp; dual-admin approval</p>
+                    <p className="font-bold text-slate-900 dark:text-white">System Settings</p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">Password rules, lockout &amp; org controls</p>
                   </div>
                 </div>
                 <ChevronRight size={16} className="text-slate-400" />

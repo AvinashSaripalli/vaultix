@@ -402,6 +402,14 @@ function App() {
       />
 
       <Route
+        path="/admin/system-settings"
+        element={
+          <MasterProtectedRoute>
+            <OrganizationPoliciesPage />
+          </MasterProtectedRoute>
+        }
+      />
+      <Route
         path="/admin/policies"
         element={
           <MasterProtectedRoute>

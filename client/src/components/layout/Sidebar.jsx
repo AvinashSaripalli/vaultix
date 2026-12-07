@@ -166,7 +166,7 @@ function Sidebar() {
         { name: 'Team Management', path: '/team-management', icon: Users },
         { name: 'Departments', path: '/departments', icon: Building2 },
         ...(isSuperAdmin(user)
-          ? [{ name: 'Security Policies', path: '/admin/policies', icon: ShieldCheck }]
+          ? [{ name: 'System Settings', path: '/admin/system-settings', icon: ShieldCheck }]
           : []),
         {
           name: isSuperAdmin(user) ? 'Admin Approvals' : 'My Requests',

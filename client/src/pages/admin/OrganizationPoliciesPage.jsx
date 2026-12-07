@@ -331,11 +331,11 @@ function OrganizationPoliciesPage() {
       setOriginalPolicy(updated);
       setUpdatedAt(updated.updatedAt);
       setUpdatedBy(updated.updatedBy);
-      setSuccessMessage('Organization security policies updated successfully. Enforcement is active immediately.');
-      showToast('Organization security policies saved');
+      setSuccessMessage('System settings updated successfully. Enforcement is active immediately.');
+      showToast('System settings saved');
     } catch (err) {
-      setErrorMessage(err.response?.data?.message || 'Failed to update organization security policies');
-      showToast(err.response?.data?.message || 'Failed to update policies', 'error');
+      setErrorMessage(err.response?.data?.message || 'Failed to update system settings');
+      showToast(err.response?.data?.message || 'Failed to update system settings', 'error');
     } finally {
       setSaving(false);
     }
@@ -361,7 +361,7 @@ function OrganizationPoliciesPage() {
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">
-                    Organization Security Policies
+                    System Settings
                   </h1>
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
                     <Building2 size={12} /> Enterprise
@@ -546,7 +546,7 @@ function OrganizationPoliciesPage() {
         {loading ? (
           <div className="rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 p-12 text-center text-slate-500">
             <div className="inline-block h-8 w-8 animate-spin rounded-full border-4 border-indigo-600 border-t-transparent" />
-            <p className="mt-3 text-sm font-medium">Loading organization security policies...</p>
+            <p className="mt-3 text-sm font-medium">Loading system settings...</p>
           </div>
         ) : (
           <form onSubmit={handleSave} className="space-y-6">
