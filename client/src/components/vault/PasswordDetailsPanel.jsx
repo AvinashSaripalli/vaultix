@@ -34,10 +34,9 @@ import {
 } from '../../features/vault/vaultSlice';
 import ConfirmModal from '../common/ConfirmModal';
 import VerifyMasterPasswordModal from '../security/VerifyMasterPasswordModal';
-import { unwrapItemKey, decryptTextWithAesKey, decryptText, safeDecryptText, decryptPrivateKey, decryptFieldsWithAesKey } from '../../utils/crypto';
+import { unwrapItemKey, decryptTextWithAesKey, decryptText, safeDecryptText, decryptFieldsWithAesKey } from '../../utils/crypto';
 import { secureCopyText } from '../../utils/clipboard';
 import { setCompanyPasswordEditCache } from '../../utils/companyPasswordEditCache';
-import { setSessionRsaPrivateKey, setSessionRsaPublicKey } from '../../features/auth/authSlice';
 import { TYPE_FIELDS, isFieldMasked, maskFieldValue, parseCustomFields, CUSTOM_FIELDS_KEY, getItemTypeMeta } from '../../utils/itemTypes';
 import { buildDisplayMeta, getAutofillOnlyFieldRows } from '../../utils/displayMeta';
 import { detectCardNetwork, formatCardNumber } from '../../utils/cardValidation';
@@ -46,6 +45,7 @@ import ItemServiceIcon from '../common/ItemServiceIcon';
 import { hapticLight, hapticMedium } from '../../utils/haptics';
 import { formatItemAction, resolveFieldLabel, getActionBadge, getActionIcon } from '../../utils/activityActionFormatter';
 import { notifyVaultMutated } from '../../utils/vaultSync';
+import { ensureRsaSessionKeys } from '../../utils/keyWrapping';
 import ItemRevisionHistoryModal from '../common/ItemRevisionHistoryModal';
 import SharePasswordModal from '../myVault/SharePasswordModal';
 import ManagePasswordSharesModal from '../myVault/ManagePasswordSharesModal';
@@ -342,46 +342,15 @@ function PasswordDetailsPanel({ onShareVault, onAddLogin, onBackToList }) {
   };
 
   const ensureSessionKeys = async () => {
-    let rsaPrivateKey = sessionRsaPrivateKey;
-    let rsaPublicKey = sessionRsaPublicKey;
-
-    // Validate that rsaPrivateKey is not a revoked proxy or broken reference
-    let isKeyHealthy = false;
-    if (rsaPrivateKey) {
-      try {
-        const testAlg = rsaPrivateKey.alg;
-        isKeyHealthy = true;
-      } catch {
-        isKeyHealthy = false;
-        rsaPrivateKey = null;
-      }
-    }
-
-    // Self-heal: if session keys were lost or revoked, recover
-    // them from the server-stored keypair using the session master password.
-    if ((!rsaPrivateKey || !rsaPublicKey || !isKeyHealthy) && user?.id && sessionMasterPassword) {
-      try {
-        const kpRes = await api.get('/keypair', {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (kpRes.data?.encryptedPrivateKey) {
-          const recoveredPriv = await decryptPrivateKey(
-            kpRes.data.encryptedPrivateKey,
-            sessionMasterPassword,
-            kpRes.data.salt
-          );
-          rsaPrivateKey = JSON.parse(JSON.stringify(recoveredPriv));
-          dispatch(setSessionRsaPrivateKey(rsaPrivateKey));
-          if (kpRes.data.publicKey) {
-            rsaPublicKey = JSON.parse(JSON.stringify(kpRes.data.publicKey));
-            dispatch(setSessionRsaPublicKey(rsaPublicKey));
-          }
-        }
-      } catch (err) {
-        console.error('Key recovery failed:', err);
-      }
-    }
-
+    const { rsaPrivateKey } = await ensureRsaSessionKeys({
+      authState: {
+        user,
+        sessionMasterPassword,
+        sessionRsaPrivateKey,
+        sessionRsaPublicKey,
+      },
+      dispatch,
+    });
     return { rsaPrivateKey };
   };
 
@@ -480,6 +449,18 @@ function PasswordDetailsPanel({ onShareVault, onAddLogin, onBackToList }) {
       } catch {
         // fall through to error
       }
+    }
+
+    if (!rsaPrivateKey) {
+      throw new Error(
+        'Vault encryption keys are locked. Please lock and re-enter your Master Password.'
+      );
+    }
+
+    if (!item.myWrappedKey) {
+      throw new Error(
+        'This item is missing your encryption key. Have another folder member with access open this folder to auto-sync keys.'
+      );
     }
 
     throw new Error('Failed to decrypt. This password may not have been shared with you.');
@@ -593,9 +574,11 @@ function PasswordDetailsPanel({ onShareVault, onAddLogin, onBackToList }) {
         dispatch(selectPassword(activePassword.id));
         dispatch(openEditPasswordModal());
       }
-    } catch {
+    } catch (err) {
+      console.error('Decrypt password error:', err);
       showToast(
-        'Failed to decrypt password. This password may not have been shared with you.',
+        err?.message ||
+          'Failed to decrypt password. This password may not have been shared with you.',
         'error'
       );
     }
