@@ -514,7 +514,7 @@ function Sidebar() {
                         {foldersLoading && (
                           <p className="text-xs text-[var(--text-muted)] py-1">Loading folders...</p>
                         )}
-                        {(() => {
+                        {!foldersLoading && folders.length > 0 && (() => {
                           const query = folderSearch.toLowerCase().trim();
                           const sortedFolders = sortFoldersAsc(folders);
                           const displayedFolders = query
@@ -522,8 +522,8 @@ function Sidebar() {
                             : sortedFolders;
 
                           return (
-                            <>
-                              {!foldersLoading && displayedFolders.map((folder) => {
+                            <div className="max-h-80 overflow-y-auto pr-1 space-y-0.5">
+                              {displayedFolders.map((folder) => {
                                 const isTrashActive = vaultActive && location.search.includes('tab=trash');
                                 const selected = !isTrashActive && selectedFolderId === folder.id;
                                 const folderPermission = folder?.permissions?.find(
@@ -604,7 +604,7 @@ function Sidebar() {
                                 );
                               })}
 
-                              {!foldersLoading && folders.length > 0 && displayedFolders.length === 0 && (
+                              {displayedFolders.length === 0 && (
                                 <div className="py-2.5 px-2 text-center">
                                   <p className="text-xs text-[var(--text-muted)]">
                                     No folders match &ldquo;{folderSearch}&rdquo;
@@ -618,7 +618,7 @@ function Sidebar() {
                                   </button>
                                 </div>
                               )}
-                            </>
+                            </div>
                           );
                         })()}
 

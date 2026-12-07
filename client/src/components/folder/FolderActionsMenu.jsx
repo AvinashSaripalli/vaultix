@@ -1,5 +1,6 @@
 import { MoreHorizontal, Pencil, Share2, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
 function FolderActionsMenu({
   folder,
@@ -10,29 +11,57 @@ function FolderActionsMenu({
   onDelete,
 }) {
   const [open, setOpen] = useState(false);
-  const menuRef = useRef(null);
+  const [coords, setCoords] = useState({ top: 0, left: 0 });
+  const btnRef = useRef(null);
+  const dropdownRef = useRef(null);
 
   useEffect(() => {
+    if (!open) return;
+
     const handleOutside = (e) => {
-      if (menuRef.current && !menuRef.current.contains(e.target)) {
-        setOpen(false);
+      if (
+        btnRef.current?.contains(e.target) ||
+        dropdownRef.current?.contains(e.target)
+      ) {
+        return;
       }
+      setOpen(false);
     };
 
+    const handleClose = () => setOpen(false);
+
     document.addEventListener('mousedown', handleOutside);
-    return () => document.removeEventListener('mousedown', handleOutside);
-  }, []);
+    window.addEventListener('scroll', handleClose, true);
+    window.addEventListener('resize', handleClose);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      window.removeEventListener('scroll', handleClose, true);
+      window.removeEventListener('resize', handleClose);
+    };
+  }, [open]);
 
   if (!canManage) return null;
 
+  const toggleMenu = (e) => {
+    e.stopPropagation();
+    if (!open && btnRef.current) {
+      const rect = btnRef.current.getBoundingClientRect();
+      const menuHeight = 132;
+      const openUpward = rect.bottom + menuHeight + 8 > window.innerHeight;
+      setCoords({
+        top: openUpward ? Math.max(8, rect.top - menuHeight - 4) : rect.bottom + 4,
+        left: Math.max(8, rect.right - 160),
+      });
+    }
+    setOpen((prev) => !prev);
+  };
+
   return (
-    <div className="relative shrink-0 flex items-center" ref={menuRef}>
+    <div className="relative shrink-0 flex items-center">
       <button
+        ref={btnRef}
         type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          setOpen((prev) => !prev);
-        }}
+        onClick={toggleMenu}
         title="Folder actions"
         className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
           isSelected
@@ -43,8 +72,13 @@ function FolderActionsMenu({
         <MoreHorizontal size={15} className="shrink-0" />
       </button>
 
-      {open && (
-        <div className="absolute right-0 top-9 w-40 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-xl py-2 z-50">
+      {open &&
+        createPortal(
+          <div
+            ref={dropdownRef}
+            style={{ top: `${coords.top}px`, left: `${coords.left}px` }}
+            className="fixed w-40 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-xl py-2 z-[9999]"
+          >
           <button
             type="button"
             onClick={(e) => {
@@ -83,8 +117,9 @@ function FolderActionsMenu({
             <Trash2 size={14} className="shrink-0" />
             Delete
           </button>
-        </div>
-      )}
+        </div>,
+          document.body
+        )}
     </div>
   );
 }
