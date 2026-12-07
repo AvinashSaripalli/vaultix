@@ -10,6 +10,17 @@ const DEFAULT_POLICY = {
   requireDualAdminApproval: true,
   allowPersonalVaultExport: true,
   restrictReadOnlyToAutofill: true,
+  allowSelfRegistration: true,
+  maxFailedLoginAttempts: 5,
+  lockoutDurationMinutes: 15,
+  extensionNonStrictSubdomain: true,
+  extensionPortMatching: false,
+  allowMobileScreenshots: false,
+  enableEmailNotifications: true,
+  sessionRetentionDays: 30,
+  notificationRetentionDays: 90,
+  customBannerEnabled: false,
+  customBannerText: '',
 };
 
 let cachedPolicy = null;

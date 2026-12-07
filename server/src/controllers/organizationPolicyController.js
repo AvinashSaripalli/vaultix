@@ -37,6 +37,17 @@ const updateOrganizationPolicy = async (req, res) => {
       requireDualAdminApproval,
       allowPersonalVaultExport,
       restrictReadOnlyToAutofill,
+      allowSelfRegistration,
+      maxFailedLoginAttempts,
+      lockoutDurationMinutes,
+      extensionNonStrictSubdomain,
+      extensionPortMatching,
+      allowMobileScreenshots,
+      enableEmailNotifications,
+      sessionRetentionDays,
+      notificationRetentionDays,
+      customBannerEnabled,
+      customBannerText,
     } = req.body;
 
     const data = {};
@@ -93,6 +104,67 @@ const updateOrganizationPolicy = async (req, res) => {
       }
     }
 
+    if (allowSelfRegistration !== undefined) {
+      data.allowSelfRegistration = Boolean(allowSelfRegistration);
+    }
+
+    if (maxFailedLoginAttempts !== undefined) {
+      const val = Number(maxFailedLoginAttempts);
+      if (!Number.isInteger(val) || val < 3 || val > 20) {
+        return res.status(400).json({ message: 'maxFailedLoginAttempts must be between 3 and 20' });
+      }
+      data.maxFailedLoginAttempts = val;
+    }
+
+    if (lockoutDurationMinutes !== undefined) {
+      const val = Number(lockoutDurationMinutes);
+      if (!Number.isInteger(val) || val < 1 || val > 1440) {
+        return res.status(400).json({ message: 'lockoutDurationMinutes must be between 1 and 1440 minutes' });
+      }
+      data.lockoutDurationMinutes = val;
+    }
+
+    if (extensionNonStrictSubdomain !== undefined) {
+      data.extensionNonStrictSubdomain = Boolean(extensionNonStrictSubdomain);
+    }
+
+    if (extensionPortMatching !== undefined) {
+      data.extensionPortMatching = Boolean(extensionPortMatching);
+    }
+
+    if (allowMobileScreenshots !== undefined) {
+      data.allowMobileScreenshots = Boolean(allowMobileScreenshots);
+    }
+
+    if (enableEmailNotifications !== undefined) {
+      data.enableEmailNotifications = Boolean(enableEmailNotifications);
+    }
+
+    if (sessionRetentionDays !== undefined) {
+      const val = Number(sessionRetentionDays);
+      if (!Number.isInteger(val) || val < 7 || val > 365) {
+        return res.status(400).json({ message: 'sessionRetentionDays must be between 7 and 365 days' });
+      }
+      data.sessionRetentionDays = val;
+    }
+
+    if (notificationRetentionDays !== undefined) {
+      const val = Number(notificationRetentionDays);
+      if (!Number.isInteger(val) || val < 7 || val > 365) {
+        return res.status(400).json({ message: 'notificationRetentionDays must be between 7 and 365 days' });
+      }
+      data.notificationRetentionDays = val;
+    }
+
+    if (customBannerEnabled !== undefined) {
+      data.customBannerEnabled = Boolean(customBannerEnabled);
+    }
+
+    if (customBannerText !== undefined) {
+      const trimmed = customBannerText ? String(customBannerText).trim().slice(0, 250) : null;
+      data.customBannerText = trimmed;
+    }
+
     data.updatedById = req.user.id;
 
     const policy = await prisma.organizationPolicy.upsert({
@@ -142,6 +214,12 @@ const getPublicOrganizationPolicy = async (req, res) => {
       maxVaultTimeoutMinutes: policy.maxVaultTimeoutMinutes ?? 30,
       minMasterPasswordLength: policy.minMasterPasswordLength ?? 8,
       requireMasterPasswordSpecial: policy.requireMasterPasswordSpecial !== false,
+      allowSelfRegistration: policy.allowSelfRegistration !== false,
+      extensionNonStrictSubdomain: policy.extensionNonStrictSubdomain !== false,
+      extensionPortMatching: Boolean(policy.extensionPortMatching),
+      allowMobileScreenshots: Boolean(policy.allowMobileScreenshots),
+      customBannerEnabled: Boolean(policy.customBannerEnabled),
+      customBannerText: policy.customBannerText || null,
     });
   } catch (error) {
     console.error('Get public policy error:', error);

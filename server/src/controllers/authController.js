@@ -43,13 +43,15 @@ const deriveServerAuthKey = (password, salt) => {
 // Per-account brute-force lockout (in-memory).
 // Tracks consecutive failed login attempts per email so that a single account
 // cannot be hammered regardless of the source IP(s).
-const MAX_FAILED_ATTEMPTS = 5;
-const LOCKOUT_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
+const DEFAULT_MAX_FAILED_ATTEMPTS = 5;
+const DEFAULT_LOCKOUT_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
 const failedAttempts = new Map(); // email -> { count, lockedUntil }
 
-function trackFailedAttempt(email) {
+function trackFailedAttempt(email, policy) {
   const norm = (email || '').trim().toLowerCase();
   const record = failedAttempts.get(norm) || { count: 0, lockedUntil: 0 };
+  const maxAttempts = Number(policy?.maxFailedLoginAttempts) || DEFAULT_MAX_FAILED_ATTEMPTS;
+  const lockoutWindowMs = (Number(policy?.lockoutDurationMinutes) || 15) * 60 * 1000;
 
   // If already locked, keep the lock.
   if (record.lockedUntil > Date.now()) {
@@ -57,8 +59,8 @@ function trackFailedAttempt(email) {
   }
 
   record.count += 1;
-  if (record.count >= MAX_FAILED_ATTEMPTS) {
-    record.lockedUntil = Date.now() + LOCKOUT_WINDOW_MS;
+  if (record.count >= maxAttempts) {
+    record.lockedUntil = Date.now() + lockoutWindowMs;
     record.count = 0;
   }
   failedAttempts.set(norm, record);
@@ -367,6 +369,11 @@ const register = async (req, res) => {
     }
 
     const policy = await getEffectiveOrganizationPolicy();
+    if (policy?.allowSelfRegistration === false && !token) {
+      return res.status(403).json({
+        message: 'Self-registration is disabled by your organization administrator. Please use an invitation link.',
+      });
+    }
     const pwError = validatePasswordComplexity(password, policy);
     if (pwError) {
       return res.status(400).json({ message: pwError });
@@ -579,8 +586,10 @@ const login = async (req, res) => {
       where: { email },
     });
 
+    const loginPolicy = await getEffectiveOrganizationPolicy();
+
     if (!user) {
-      trackFailedAttempt(email);
+      trackFailedAttempt(email, loginPolicy);
       return res.status(400).json({ message: 'Invalid credentials' });
     }
 
@@ -599,7 +608,7 @@ const login = async (req, res) => {
     const isMatch = await bcrypt.compare(password, user.passwordHash);
 
     if (!isMatch) {
-      trackFailedAttempt(email);
+      trackFailedAttempt(email, loginPolicy);
       await saveLoginActivity({
         req,
         userId: user.id,

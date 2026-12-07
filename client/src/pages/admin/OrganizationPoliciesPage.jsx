@@ -19,6 +19,12 @@ import {
   ShieldAlert,
   Layers,
   Check,
+  Search,
+  Globe,
+  Bell,
+  Megaphone,
+  UserPlus,
+  X,
 } from 'lucide-react';
 import AppLayout from '../../components/layout/AppLayout';
 import api from '../../services/api';
@@ -68,9 +74,21 @@ function OrganizationPoliciesPage() {
   const [requireDualAdminApproval, setRequireDualAdminApproval] = useState(true);
   const [allowPersonalVaultExport, setAllowPersonalVaultExport] = useState(true);
   const [restrictReadOnlyToAutofill, setRestrictReadOnlyToAutofill] = useState(true);
+  const [allowSelfRegistration, setAllowSelfRegistration] = useState(true);
+  const [maxFailedLoginAttempts, setMaxFailedLoginAttempts] = useState(5);
+  const [lockoutDurationMinutes, setLockoutDurationMinutes] = useState(15);
+  const [extensionNonStrictSubdomain, setExtensionNonStrictSubdomain] = useState(true);
+  const [extensionPortMatching, setExtensionPortMatching] = useState(false);
+  const [allowMobileScreenshots, setAllowMobileScreenshots] = useState(false);
+  const [enableEmailNotifications, setEnableEmailNotifications] = useState(true);
+  const [sessionRetentionDays, setSessionRetentionDays] = useState(30);
+  const [notificationRetentionDays, setNotificationRetentionDays] = useState(90);
+  const [customBannerEnabled, setCustomBannerEnabled] = useState(false);
+  const [customBannerText, setCustomBannerText] = useState('');
 
-  // Active Category Tab
+  // Active Category Tab & Live Search
   const [activeTab, setActiveTab] = useState('all'); // 'all' | 'auth' | 'session' | 'governance'
+  const [policySearch, setPolicySearch] = useState('');
 
   const [updatedAt, setUpdatedAt] = useState(null);
   const [updatedBy, setUpdatedBy] = useState(null);
@@ -98,6 +116,17 @@ function OrganizationPoliciesPage() {
         setRequireDualAdminApproval(p.requireDualAdminApproval !== false);
         setAllowPersonalVaultExport(p.allowPersonalVaultExport !== false);
         setRestrictReadOnlyToAutofill(p.restrictReadOnlyToAutofill !== false);
+        setAllowSelfRegistration(p.allowSelfRegistration !== false);
+        setMaxFailedLoginAttempts(p.maxFailedLoginAttempts ?? 5);
+        setLockoutDurationMinutes(p.lockoutDurationMinutes ?? 15);
+        setExtensionNonStrictSubdomain(p.extensionNonStrictSubdomain !== false);
+        setExtensionPortMatching(Boolean(p.extensionPortMatching));
+        setAllowMobileScreenshots(Boolean(p.allowMobileScreenshots));
+        setEnableEmailNotifications(p.enableEmailNotifications !== false);
+        setSessionRetentionDays(p.sessionRetentionDays ?? 30);
+        setNotificationRetentionDays(p.notificationRetentionDays ?? 90);
+        setCustomBannerEnabled(Boolean(p.customBannerEnabled));
+        setCustomBannerText(p.customBannerText || '');
         setUpdatedAt(p.updatedAt);
         setUpdatedBy(p.updatedBy);
       } catch (err) {
@@ -177,6 +206,10 @@ function OrganizationPoliciesPage() {
       setRequireDualAdminApproval(true);
       setAllowPersonalVaultExport(false); // Strict DLP blocks personal exports
       setRestrictReadOnlyToAutofill(true);
+      setAllowSelfRegistration(false);
+      setMaxFailedLoginAttempts(5);
+      setLockoutDurationMinutes(15);
+      setAllowMobileScreenshots(false);
       showToast('Strict Compliance preset applied');
     } else if (preset === 'standard') {
       setRequireTwoFactor(true);
@@ -187,6 +220,10 @@ function OrganizationPoliciesPage() {
       setRequireDualAdminApproval(true);
       setAllowPersonalVaultExport(true);
       setRestrictReadOnlyToAutofill(true);
+      setAllowSelfRegistration(false);
+      setMaxFailedLoginAttempts(5);
+      setLockoutDurationMinutes(15);
+      setAllowMobileScreenshots(false);
       showToast('Balanced Enterprise preset applied');
     } else if (preset === 'relaxed') {
       setRequireTwoFactor(false);
@@ -197,6 +234,10 @@ function OrganizationPoliciesPage() {
       setRequireDualAdminApproval(false);
       setAllowPersonalVaultExport(true);
       setRestrictReadOnlyToAutofill(false);
+      setAllowSelfRegistration(true);
+      setMaxFailedLoginAttempts(10);
+      setLockoutDurationMinutes(5);
+      setAllowMobileScreenshots(true);
       showToast('Relaxed preset applied');
     }
   };
@@ -213,7 +254,18 @@ function OrganizationPoliciesPage() {
     clipboardTimeoutSeconds !== (originalPolicy.clipboardTimeoutSeconds ?? null) ||
     requireDualAdminApproval !== (originalPolicy.requireDualAdminApproval !== false) ||
     allowPersonalVaultExport !== (originalPolicy.allowPersonalVaultExport !== false) ||
-    restrictReadOnlyToAutofill !== (originalPolicy.restrictReadOnlyToAutofill !== false)
+    restrictReadOnlyToAutofill !== (originalPolicy.restrictReadOnlyToAutofill !== false) ||
+    allowSelfRegistration !== (originalPolicy.allowSelfRegistration !== false) ||
+    maxFailedLoginAttempts !== (originalPolicy.maxFailedLoginAttempts ?? 5) ||
+    lockoutDurationMinutes !== (originalPolicy.lockoutDurationMinutes ?? 15) ||
+    extensionNonStrictSubdomain !== (originalPolicy.extensionNonStrictSubdomain !== false) ||
+    extensionPortMatching !== Boolean(originalPolicy.extensionPortMatching) ||
+    allowMobileScreenshots !== Boolean(originalPolicy.allowMobileScreenshots) ||
+    enableEmailNotifications !== (originalPolicy.enableEmailNotifications !== false) ||
+    sessionRetentionDays !== (originalPolicy.sessionRetentionDays ?? 30) ||
+    notificationRetentionDays !== (originalPolicy.notificationRetentionDays ?? 90) ||
+    customBannerEnabled !== Boolean(originalPolicy.customBannerEnabled) ||
+    customBannerText !== (originalPolicy.customBannerText || '')
   );
 
   const handleReset = () => {
@@ -226,6 +278,17 @@ function OrganizationPoliciesPage() {
     setRequireDualAdminApproval(originalPolicy.requireDualAdminApproval !== false);
     setAllowPersonalVaultExport(originalPolicy.allowPersonalVaultExport !== false);
     setRestrictReadOnlyToAutofill(originalPolicy.restrictReadOnlyToAutofill !== false);
+    setAllowSelfRegistration(originalPolicy.allowSelfRegistration !== false);
+    setMaxFailedLoginAttempts(originalPolicy.maxFailedLoginAttempts ?? 5);
+    setLockoutDurationMinutes(originalPolicy.lockoutDurationMinutes ?? 15);
+    setExtensionNonStrictSubdomain(originalPolicy.extensionNonStrictSubdomain !== false);
+    setExtensionPortMatching(Boolean(originalPolicy.extensionPortMatching));
+    setAllowMobileScreenshots(Boolean(originalPolicy.allowMobileScreenshots));
+    setEnableEmailNotifications(originalPolicy.enableEmailNotifications !== false);
+    setSessionRetentionDays(originalPolicy.sessionRetentionDays ?? 30);
+    setNotificationRetentionDays(originalPolicy.notificationRetentionDays ?? 90);
+    setCustomBannerEnabled(Boolean(originalPolicy.customBannerEnabled));
+    setCustomBannerText(originalPolicy.customBannerText || '');
     setSuccessMessage('');
     setErrorMessage('');
     showToast('Policies reset to active database state');
@@ -247,6 +310,17 @@ function OrganizationPoliciesPage() {
         requireDualAdminApproval,
         allowPersonalVaultExport,
         restrictReadOnlyToAutofill,
+        allowSelfRegistration,
+        maxFailedLoginAttempts,
+        lockoutDurationMinutes,
+        extensionNonStrictSubdomain,
+        extensionPortMatching,
+        allowMobileScreenshots,
+        enableEmailNotifications,
+        sessionRetentionDays,
+        notificationRetentionDays,
+        customBannerEnabled,
+        customBannerText,
       };
 
       const res = await api.put('/organization-policy', payload, {
@@ -397,52 +471,75 @@ function OrganizationPoliciesPage() {
           </div>
         )}
 
-        {/* Filter Navigation Tabs */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-          <button
-            type="button"
-            onClick={() => setActiveTab('all')}
-            className={`px-4 py-2 rounded-2xl text-xs font-bold transition-all shrink-0 ${
-              activeTab === 'all'
-                ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm'
-                : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700'
-            }`}
-          >
-            All Policies (6)
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('auth')}
-            className={`px-4 py-2 rounded-2xl text-xs font-bold transition-all shrink-0 ${
-              activeTab === 'auth'
-                ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm'
-                : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700'
-            }`}
-          >
-            Access & Authentication (2)
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('session')}
-            className={`px-4 py-2 rounded-2xl text-xs font-bold transition-all shrink-0 ${
-              activeTab === 'session'
-                ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm'
-                : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700'
-            }`}
-          >
-            Session & DLP (4)
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('governance')}
-            className={`px-4 py-2 rounded-2xl text-xs font-bold transition-all shrink-0 ${
-              activeTab === 'governance'
-                ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm'
-                : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700'
-            }`}
-          >
-            Governance & Approvals (1)
-          </button>
+        {/* Search & Filter Navigation Tabs */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+            <button
+              type="button"
+              onClick={() => setActiveTab('all')}
+              className={`px-4 py-2 rounded-2xl text-xs font-bold transition-all shrink-0 ${
+                activeTab === 'all'
+                  ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm'
+                  : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700'
+              }`}
+            >
+              All Settings (11)
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('auth')}
+              className={`px-4 py-2 rounded-2xl text-xs font-bold transition-all shrink-0 ${
+                activeTab === 'auth'
+                  ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm'
+                  : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700'
+              }`}
+            >
+              Auth &amp; Lockout (3)
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('session')}
+              className={`px-4 py-2 rounded-2xl text-xs font-bold transition-all shrink-0 ${
+                activeTab === 'session'
+                  ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm'
+                  : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700'
+              }`}
+            >
+              Vaults, Extension &amp; Mobile (5)
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('governance')}
+              className={`px-4 py-2 rounded-2xl text-xs font-bold transition-all shrink-0 ${
+                activeTab === 'governance'
+                  ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm'
+                  : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700'
+              }`}
+            >
+              Governance &amp; Alerts (3)
+            </button>
+          </div>
+
+          <div className="relative w-full lg:w-72 shrink-0">
+            <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input
+              type="text"
+              value={policySearch}
+              onChange={(e) => setPolicySearch(e.target.value)}
+              placeholder="Search settings (lockout, banner, 2FA)..."
+              className="w-full pl-9 pr-8 py-2 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 outline-none focus:border-indigo-500 transition shadow-2xs"
+            />
+            {policySearch && (
+              <button
+                type="button"
+                onClick={() => setPolicySearch('')}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                aria-label="Clear search"
+              >
+                <X size={14} />
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Loading State */}
@@ -881,6 +978,301 @@ function OrganizationPoliciesPage() {
                   <div className="mt-5 pt-3.5 border-t border-slate-100 dark:border-slate-700/80 flex items-center justify-between text-[11px] text-slate-400">
                     <span>Target: Read-Only Folders &amp; Item Shares</span>
                     <span className="font-semibold text-rose-600 dark:text-rose-400">DLP Strict Masking</span>
+                  </div>
+                </div>
+              )}
+
+              {/* Policy 8: Registration & Brute-Force Lockout */}
+              {((policySearch.trim()
+                ? 'registration self signup lockout failed login attempts brute force'.includes(policySearch.toLowerCase())
+                : activeTab === 'all' || activeTab === 'auth')) && (
+                <div className="bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700/80 rounded-3xl p-5 sm:p-6 shadow-sm hover:border-slate-300 dark:hover:border-slate-600 transition flex flex-col justify-between">
+                  <div>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <div className="h-10 w-10 rounded-2xl bg-sky-100 dark:bg-sky-900/40 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+                          <UserPlus size={20} />
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100">
+                              Registration &amp; Auth Lockout
+                            </h2>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                !allowSelfRegistration
+                                  ? 'bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300 border border-sky-200 dark:border-sky-800'
+                                  : 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
+                              }`}
+                            >
+                              {allowSelfRegistration ? 'Open Signup' : 'Invite-Only'}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-400">Onboarding Gate &amp; Brute-Force Defense</p>
+                        </div>
+                      </div>
+
+                      <label className="relative inline-flex items-center cursor-pointer shrink-0" title="Allow public self-registration">
+                        <input
+                          type="checkbox"
+                          checked={allowSelfRegistration}
+                          onChange={(e) => setAllowSelfRegistration(e.target.checked)}
+                          className="sr-only peer"
+                        />
+                        <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-slate-600 peer-checked:bg-sky-600"></div>
+                      </label>
+                    </div>
+
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-3 leading-relaxed">
+                      Control whether users can self-register without an admin invitation, and set automatic account lockout after consecutive failed sign-in attempts.
+                    </p>
+
+                    <div className="mt-4 grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                          Max Failed Attempts
+                        </label>
+                        <input
+                          type="number"
+                          min={3}
+                          max={20}
+                          value={maxFailedLoginAttempts}
+                          onChange={(e) => setMaxFailedLoginAttempts(Number(e.target.value) || 5)}
+                          className="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-bold text-slate-800 dark:text-slate-100 outline-none focus:border-indigo-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                          Lockout Duration (min)
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={1440}
+                          value={lockoutDurationMinutes}
+                          onChange={(e) => setLockoutDurationMinutes(Number(e.target.value) || 15)}
+                          className="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-bold text-slate-800 dark:text-slate-100 outline-none focus:border-indigo-500"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="mt-5 pt-3.5 border-t border-slate-100 dark:border-slate-700/80 flex items-center justify-between text-[11px] text-slate-400">
+                    <span>Self-Registration: {allowSelfRegistration ? 'Enabled' : 'Invite-Only'}</span>
+                    <span className="font-semibold text-sky-600 dark:text-sky-400">
+                      Lock after {maxFailedLoginAttempts} fails ({lockoutDurationMinutes}m)
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              {/* Policy 9: Browser Extension & Mobile App Controls */}
+              {((policySearch.trim()
+                ? 'browser extension mobile app subdomain port screenshot screen recording'.includes(policySearch.toLowerCase())
+                : activeTab === 'all' || activeTab === 'session')) && (
+                <div className="bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700/80 rounded-3xl p-5 sm:p-6 shadow-sm hover:border-slate-300 dark:hover:border-slate-600 transition flex flex-col justify-between">
+                  <div>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <div className="h-10 w-10 rounded-2xl bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                          <Globe size={20} />
+                        </div>
+                        <div>
+                          <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100">
+                            Extension &amp; Mobile Security
+                          </h2>
+                          <p className="text-[11px] text-slate-400">URL Matching &amp; Mobile Screen Protection</p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="mt-4 space-y-3">
+                      <label className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/40 border border-slate-100 dark:border-slate-700/60 cursor-pointer">
+                        <div>
+                          <div className="text-xs font-bold text-slate-800 dark:text-slate-100">Subdomain Autofill Matching</div>
+                          <div className="text-[11px] text-slate-400">Match app.example.com with example.com entries</div>
+                        </div>
+                        <input
+                          type="checkbox"
+                          checked={extensionNonStrictSubdomain}
+                          onChange={(e) => setExtensionNonStrictSubdomain(e.target.checked)}
+                          className="h-4 w-4 accent-indigo-600 rounded"
+                        />
+                      </label>
+
+                      <label className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/40 border border-slate-100 dark:border-slate-700/60 cursor-pointer">
+                        <div>
+                          <div className="text-xs font-bold text-slate-800 dark:text-slate-100">Port-Aware URL Matching</div>
+                          <div className="text-[11px] text-slate-400">Distinguish URLs by port (e.g. :3000 vs :8080)</div>
+                        </div>
+                        <input
+                          type="checkbox"
+                          checked={extensionPortMatching}
+                          onChange={(e) => setExtensionPortMatching(e.target.checked)}
+                          className="h-4 w-4 accent-indigo-600 rounded"
+                        />
+                      </label>
+
+                      <label className="flex items-center justify-between gap-3 p-3 rounded-2xl bg-slate-50 dark:bg-slate-900/40 border border-slate-100 dark:border-slate-700/60 cursor-pointer">
+                        <div>
+                          <div className="text-xs font-bold text-slate-800 dark:text-slate-100">Allow Mobile Screenshots</div>
+                          <div className="text-[11px] text-slate-400">Recommended OFF to block screen capture in mobile app</div>
+                        </div>
+                        <input
+                          type="checkbox"
+                          checked={allowMobileScreenshots}
+                          onChange={(e) => setAllowMobileScreenshots(e.target.checked)}
+                          className="h-4 w-4 accent-indigo-600 rounded"
+                        />
+                      </label>
+                    </div>
+                  </div>
+
+                  <div className="mt-5 pt-3.5 border-t border-slate-100 dark:border-slate-700/80 flex items-center justify-between text-[11px] text-slate-400">
+                    <span>Clients: Chrome Extension &amp; Android/iOS</span>
+                    <span className="font-semibold text-indigo-600 dark:text-indigo-400">
+                      Screenshots {allowMobileScreenshots ? 'Allowed' : 'Blocked'}
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              {/* Policy 10: Retention & Email Notifications */}
+              {((policySearch.trim()
+                ? 'retention email notifications session history logs cleanup'.includes(policySearch.toLowerCase())
+                : activeTab === 'all' || activeTab === 'governance')) && (
+                <div className="bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700/80 rounded-3xl p-5 sm:p-6 shadow-sm hover:border-slate-300 dark:hover:border-slate-600 transition flex flex-col justify-between">
+                  <div>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <div className="h-10 w-10 rounded-2xl bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                          <Bell size={20} />
+                        </div>
+                        <div>
+                          <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100">
+                            Notifications &amp; Retention
+                          </h2>
+                          <p className="text-[11px] text-slate-400">Email Alerts &amp; Auto-Cleanup Windows</p>
+                        </div>
+                      </div>
+
+                      <label className="relative inline-flex items-center cursor-pointer shrink-0" title="Enable email notifications">
+                        <input
+                          type="checkbox"
+                          checked={enableEmailNotifications}
+                          onChange={(e) => setEnableEmailNotifications(e.target.checked)}
+                          className="sr-only peer"
+                        />
+                        <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-slate-600 peer-checked:bg-amber-600"></div>
+                      </label>
+                    </div>
+
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-3 leading-relaxed">
+                      Toggle organization-wide security alert emails and configure how long completed sessions and notification history are retained.
+                    </p>
+
+                    <div className="mt-4 grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                          Session History (days)
+                        </label>
+                        <input
+                          type="number"
+                          min={7}
+                          max={365}
+                          value={sessionRetentionDays}
+                          onChange={(e) => setSessionRetentionDays(Number(e.target.value) || 30)}
+                          className="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-bold text-slate-800 dark:text-slate-100 outline-none focus:border-indigo-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                          Notification History (days)
+                        </label>
+                        <input
+                          type="number"
+                          min={7}
+                          max={365}
+                          value={notificationRetentionDays}
+                          onChange={(e) => setNotificationRetentionDays(Number(e.target.value) || 90)}
+                          className="w-full h-9 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-bold text-slate-800 dark:text-slate-100 outline-none focus:border-indigo-500"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="mt-5 pt-3.5 border-t border-slate-100 dark:border-slate-700/80 flex items-center justify-between text-[11px] text-slate-400">
+                    <span>Email Alerts: {enableEmailNotifications ? 'Enabled' : 'Muted'}</span>
+                    <span className="font-semibold text-amber-600 dark:text-amber-400">
+                      {sessionRetentionDays}d / {notificationRetentionDays}d retention
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              {/* Policy 11: Organization Announcement Banner */}
+              {((policySearch.trim()
+                ? 'custom banner announcement alert message maintenance'.includes(policySearch.toLowerCase())
+                : activeTab === 'all' || activeTab === 'governance')) && (
+                <div className="bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700/80 rounded-3xl p-5 sm:p-6 shadow-sm hover:border-slate-300 dark:hover:border-slate-600 transition flex flex-col justify-between">
+                  <div>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <div className="h-10 w-10 rounded-2xl bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                          <Megaphone size={20} />
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100">
+                              Organization Banner
+                            </h2>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                customBannerEnabled
+                                  ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
+                                  : 'bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300'
+                              }`}
+                            >
+                              {customBannerEnabled ? 'Active' : 'Hidden'}
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-400">Global Security &amp; Maintenance Notice</p>
+                        </div>
+                      </div>
+
+                      <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                        <input
+                          type="checkbox"
+                          checked={customBannerEnabled}
+                          onChange={(e) => setCustomBannerEnabled(e.target.checked)}
+                          className="sr-only peer"
+                        />
+                        <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-slate-600 peer-checked:bg-emerald-600"></div>
+                      </label>
+                    </div>
+
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-3 leading-relaxed">
+                      Display a top-of-screen banner to all team members for scheduled maintenance windows, phishing warnings, or compliance reminders.
+                    </p>
+
+                    <div className="mt-3">
+                      <textarea
+                        rows={2}
+                        maxLength={250}
+                        disabled={!customBannerEnabled}
+                        value={customBannerText}
+                        onChange={(e) => setCustomBannerText(e.target.value)}
+                        placeholder="e.g. Scheduled maintenance tonight 11:00 PM IST. Never share your Master Password."
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 outline-none focus:border-indigo-500 disabled:opacity-50 resize-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="mt-5 pt-3.5 border-t border-slate-100 dark:border-slate-700/80 flex items-center justify-between text-[11px] text-slate-400">
+                    <span>Max 250 characters</span>
+                    <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                      {customBannerText.length}/250
+                    </span>
                   </div>
                 </div>
               )}

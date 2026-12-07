@@ -363,6 +363,17 @@ model OrganizationPolicy {
   requireDualAdminApproval     Boolean  @default(true)
   allowPersonalVaultExport     Boolean  @default(true)
   restrictReadOnlyToAutofill   Boolean  @default(true)
+  allowSelfRegistration        Boolean  @default(true)
+  maxFailedLoginAttempts       Int      @default(5)
+  lockoutDurationMinutes       Int      @default(15)
+  extensionNonStrictSubdomain  Boolean  @default(true)
+  extensionPortMatching        Boolean  @default(false)
+  allowMobileScreenshots       Boolean  @default(false)
+  enableEmailNotifications     Boolean  @default(true)
+  sessionRetentionDays         Int      @default(30)
+  notificationRetentionDays    Int      @default(90)
+  customBannerEnabled          Boolean  @default(false)
+  customBannerText             String?
   updatedById                  String?
   updatedAt                    DateTime @updatedAt
   createdAt                    DateTime @default(now())
