@@ -488,6 +488,7 @@ const importPasswordsFromExcel = async (req, res) => {
           encryptedPassword: row.encryptedPassword || '',
           encryptedNote: row.encryptedNote || '',
           encryptedFields: row.encryptedFields || null,
+          displayMeta: sanitizeDisplayMeta(rowType, row.displayMeta),
           url: row.url || '',
           vaultId,
           folderId,

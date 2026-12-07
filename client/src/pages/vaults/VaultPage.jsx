@@ -19,6 +19,7 @@ import ConfirmModal from '../../components/common/ConfirmModal';
 import { safeDecryptText, unwrapItemKey, decryptTextWithAesKey, decryptPrivateKey, encryptTextWithAesKey, encryptValueWithAesKey, generateItemAesKey, encryptFieldsWithAesKey, wrapItemKey, isEncryptedFormat } from '../../utils/crypto';
 import { getWrapRecipients, wrapItemKeysForUsers, syncMissingVaultKeys, ensureRsaSessionKeys } from '../../utils/keyWrapping';
 import { ITEM_TYPES, serializeCustomFields, CUSTOM_FIELDS_KEY } from '../../utils/itemTypes';
+import { buildDisplayMeta } from '../../utils/displayMeta';
 
 const TYPE_MAP = Object.fromEntries(ITEM_TYPES.map((item) => [item.value, true]));
 import { showToast } from '../../utils/toast';
@@ -597,9 +598,9 @@ function VaultPage() {
             String(password)
           );
 
-          const { encryptedData: encryptedNote } = note
-            ? await encryptTextWithAesKey(String(note))
-            : { encryptedData: '' };
+          const encryptedNote = note
+            ? await encryptValueWithAesKey(String(note), aesKeyJwk)
+            : '';
 
           const fieldsPayload = {};
           const customFields = row.Fields || row.customFields;
@@ -676,6 +677,7 @@ function VaultPage() {
           encryptedPassword: '',
           encryptedNote,
           encryptedFields,
+          displayMeta: buildDisplayMeta(type, fieldsPayload, login ? String(login).trim() : ''),
           url: String(url).trim(),
           tags,
           wrappedKeys: Object.keys(wrappedKeys).length > 0 ? wrappedKeys : null,
