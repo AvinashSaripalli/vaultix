@@ -171,7 +171,7 @@ function LoginPage() {
       className="min-h-screen overflow-y-auto bg-cover bg-center relative"
       style={{ backgroundImage: `url(${bgImage})` }}
     >
-      <div className="absolute inset-0 bg-white/35 dark:bg-slate-950/60" />
+      <div className="absolute inset-0 bg-white/35 dark:bg-[#050A18]/92" />
 
       <div className="relative z-10 min-h-screen max-w-[1450px] mx-auto grid grid-cols-1 lg:grid-cols-[1fr_430px] items-center gap-8 px-4 sm:px-6 lg:px-10 py-6 sm:py-8 lg:py-0">
         <div className="max-w-[780px] hidden lg:block">

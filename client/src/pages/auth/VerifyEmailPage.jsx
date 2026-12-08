@@ -84,7 +84,7 @@ function VerifyEmailPage() {
       className="min-h-screen overflow-y-auto bg-cover bg-center relative"
       style={{ backgroundImage: `url(${bgImage})` }}
     >
-      <div className="absolute inset-0 bg-white/35 dark:bg-slate-950/60" />
+      <div className="absolute inset-0 bg-white/35 dark:bg-[#050A18]/92" />
 
       <div className="relative z-10 min-h-screen flex items-center justify-center px-4 sm:px-6 py-6 sm:py-8">
         <div className="w-full max-w-[480px]">
