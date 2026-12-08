@@ -16,13 +16,17 @@ function formatTimeAgo(dateStr) {
   return `${days}d ago`;
 }
 
+const MOBILE_PAGE_SIZE = 6;
+
 export default function MobileSessionsSheet({ isOpen, onClose }) {
   const dispatch = useDispatch();
-  const { sessions = [], loading, error } = useSelector((state) => state.sessions || {});
+  const { sessions = [], loading } = useSelector((state) => state.sessions || {});
   const [revokingId, setRevokingId] = useState(null);
+  const [page, setPage] = useState(1);
 
   useEffect(() => {
     if (isOpen) {
+      setPage(1);
       dispatch(fetchActiveSessions());
     }
   }, [isOpen, dispatch]);
@@ -31,6 +35,12 @@ export default function MobileSessionsSheet({ isOpen, onClose }) {
 
   const currentSession = sessions.find((s) => s.isCurrent);
   const otherSessions = sessions.filter((s) => !s.isCurrent);
+  const totalPages = Math.max(1, Math.ceil(otherSessions.length / MOBILE_PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const paginatedOtherSessions = otherSessions.slice(
+    (safePage - 1) * MOBILE_PAGE_SIZE,
+    safePage * MOBILE_PAGE_SIZE
+  );
 
   const handleRevoke = async (session) => {
     const confirm = window.confirm(`Terminate session on ${session.deviceType || 'device'} (${session.ipAddress || 'unknown IP'})?`);
@@ -151,7 +161,7 @@ export default function MobileSessionsSheet({ isOpen, onClose }) {
                   </div>
                 ) : (
                   <div className="space-y-2">
-                    {otherSessions.map((s) => (
+                    {paginatedOtherSessions.map((s) => (
                       <div
                         key={s.id}
                         className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center justify-between"
@@ -180,6 +190,36 @@ export default function MobileSessionsSheet({ isOpen, onClose }) {
                         </button>
                       </div>
                     ))}
+
+                    {totalPages > 1 && (
+                      <div className="flex items-center justify-between pt-2 px-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            hapticLight();
+                            setPage(Math.max(1, safePage - 1));
+                          }}
+                          disabled={safePage <= 1}
+                          className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-600 dark:text-slate-300 disabled:opacity-40"
+                        >
+                          Prev
+                        </button>
+                        <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                          Page {safePage} of {totalPages}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            hapticLight();
+                            setPage(Math.min(totalPages, safePage + 1));
+                          }}
+                          disabled={safePage >= totalPages}
+                          className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-600 dark:text-slate-300 disabled:opacity-40"
+                        >
+                          Next
+                        </button>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>

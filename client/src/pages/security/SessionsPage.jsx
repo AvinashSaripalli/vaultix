@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import {
   Smartphone, Tablet, Globe, LogOut, Shield, Clock,
@@ -36,18 +36,44 @@ const SESSION_ICONS = {
   desktop: Globe,
 };
 
+function getPageNumbers(current, total) {
+  if (total <= 5) {
+    return Array.from({ length: total }, (_, i) => i + 1);
+  }
+  const pages = [1];
+  const start = Math.max(2, current - 1);
+  const end = Math.min(total - 1, current + 1);
+  if (start > 2) pages.push('...');
+  for (let i = start; i <= end; i += 1) pages.push(i);
+  if (end < total - 1) pages.push('...');
+  pages.push(total);
+  return pages;
+}
+
 function SessionsPage() {
   const dispatch = useDispatch();
   const { sessions, loading, error } = useSelector((state) => state.sessions);
   const [confirmRevoke, setConfirmRevoke] = useState({ open: false, session: null });
   const [confirmRevokeAll, setConfirmRevokeAll] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   useEffect(() => {
     dispatch(fetchActiveSessions());
   }, [dispatch]);
 
   const currentSession = sessions.find((s) => s.isCurrent);
-  const otherSessions = sessions.filter((s) => !s.isCurrent);
+  const otherSessions = useMemo(() => sessions.filter((s) => !s.isCurrent), [sessions]);
+
+  const totalPages = Math.max(1, Math.ceil(otherSessions.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const startIdx = (safePage - 1) * pageSize;
+  const paginatedOtherSessions = useMemo(
+    () => otherSessions.slice(startIdx, startIdx + pageSize),
+    [otherSessions, startIdx, pageSize]
+  );
+  const startItem = otherSessions.length === 0 ? 0 : startIdx + 1;
+  const endItem = Math.min(startIdx + pageSize, otherSessions.length);
 
   const handleRevoke = async () => {
     if (!confirmRevoke.session) return;
@@ -140,14 +166,31 @@ function SessionsPage() {
             {/* Other Sessions */}
             {otherSessions.length > 0 && (
               <div>
-                <div className="flex items-center gap-2 mb-4 px-1">
-                  <Globe size={16} className="text-slate-500 dark:text-slate-400" />
-                  <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wide">
-                    Other Active Sessions ({otherSessions.length})
-                  </h2>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-4 px-1">
+                  <div className="flex items-center gap-2">
+                    <Globe size={16} className="text-slate-500 dark:text-slate-400" />
+                    <h2 className="text-sm font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wide">
+                      Other Active Sessions ({otherSessions.length})
+                    </h2>
+                  </div>
+                  <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                    <span>Per page:</span>
+                    <select
+                      value={pageSize}
+                      onChange={(e) => {
+                        setPageSize(Number(e.target.value));
+                        setCurrentPage(1);
+                      }}
+                      className="h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 text-xs font-semibold text-slate-700 dark:text-slate-200 outline-none"
+                    >
+                      <option value={5}>5</option>
+                      <option value={10}>10</option>
+                      <option value={25}>25</option>
+                    </select>
+                  </div>
                 </div>
                 <div className="space-y-3">
-                  {otherSessions.map((session) => (
+                  {paginatedOtherSessions.map((session) => (
                     <div key={session.id} className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-4 sm:p-5">
                       <SessionCard
                         session={session}
@@ -156,6 +199,58 @@ function SessionsPage() {
                     </div>
                   ))}
                 </div>
+
+                {/* Pagination Bar */}
+                {otherSessions.length > pageSize && (
+                  <div className="mt-4 flex flex-col sm:flex-row items-center justify-between gap-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl px-4 py-3">
+                    <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+                      Showing <span className="font-semibold text-slate-800 dark:text-slate-200">{startItem}</span>–
+                      <span className="font-semibold text-slate-800 dark:text-slate-200">{endItem}</span> of{' '}
+                      <span className="font-semibold text-slate-800 dark:text-slate-200">{otherSessions.length}</span> sessions
+                    </p>
+
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setCurrentPage(Math.max(1, safePage - 1))}
+                        disabled={safePage <= 1}
+                        className="h-8 px-3 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition"
+                      >
+                        Previous
+                      </button>
+
+                      {getPageNumbers(safePage, totalPages).map((page, idx) =>
+                        page === '...' ? (
+                          <span key={`ellipsis-${idx}`} className="px-1.5 text-xs text-slate-400">
+                            ...
+                          </span>
+                        ) : (
+                          <button
+                            key={page}
+                            type="button"
+                            onClick={() => setCurrentPage(page)}
+                            className={`h-8 w-8 rounded-lg text-xs font-semibold transition ${
+                              safePage === page
+                                ? 'bg-indigo-600 text-white shadow-xs'
+                                : 'border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700'
+                            }`}
+                          >
+                            {page}
+                          </button>
+                        )
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => setCurrentPage(Math.min(totalPages, safePage + 1))}
+                        disabled={safePage >= totalPages}
+                        className="h-8 px-3 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition"
+                      >
+                        Next
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 
