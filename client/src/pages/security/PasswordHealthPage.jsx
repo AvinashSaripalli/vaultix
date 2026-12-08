@@ -44,7 +44,7 @@ function PasswordHealthPage() {
   const {
     total, securityScore, weakCount, oldCount, atRiskCount, sensitiveCount,
     strengthDistribution, ageDistribution, weakPasswords, oldPasswords,
-    atRiskPasswords, recommendations, loading, error,
+    atRiskPasswords, sensitivePasswords, recommendations, loading, error,
   } = useSelector((state) => state.passwordHealth);
 
   const vaults = useSelector((state) => state.vault?.vaults);
@@ -78,7 +78,17 @@ function PasswordHealthPage() {
     { key: 'weak', label: `Weak (${weakCount})` },
     { key: 'old', label: `Old (${oldCount})` },
     { key: 'breach', label: `At Risk (${atRiskCount})` },
+    { key: 'sensitive', label: `Sensitive (${sensitiveCount})` },
   ];
+
+  const handleNavigateToItemVault = (pw) => {
+    if (pw?.vault?.type === 'PERSONAL') {
+      navigate('/my-vault');
+      return;
+    }
+    const slug = pw?.vault?.slug || firstCompanyVaultSlug;
+    if (slug) navigate(`/vaults/${slug}`);
+  };
 
   return (
     <AppLayout>
@@ -273,8 +283,24 @@ function PasswordHealthPage() {
                   {recommendations.map((rec, idx) => {
                     const style = SEVERITY_STYLES[rec.severity] || SEVERITY_STYLES.low;
                     const Icon = style.icon;
+                    const targetTab =
+                      rec.type === 'sensitive'
+                        ? 'sensitive'
+                        : rec.type === 'weak'
+                        ? 'weak'
+                        : rec.type === 'old'
+                        ? 'old'
+                        : rec.type === 'breach' || rec.type === 'at_risk'
+                        ? 'breach'
+                        : null;
                     return (
-                      <div key={idx} className={`rounded-2xl border ${style.bg} ${style.border} p-4`}>
+                      <div
+                        key={idx}
+                        onClick={targetTab ? () => setActiveTab(targetTab) : undefined}
+                        className={`rounded-2xl border ${style.bg} ${style.border} p-4 ${
+                          targetTab ? 'cursor-pointer hover:opacity-90 transition' : ''
+                        }`}
+                      >
                         <div className="flex items-start gap-3">
                           <div className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 ${style.bg}`}>
                             <Icon size={16} className={style.iconColor} />
@@ -328,14 +354,18 @@ function PasswordHealthPage() {
                       <p className="text-3xl font-bold text-amber-700 dark:text-amber-300">{weakCount + oldCount + atRiskCount}</p>
                       <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">Passwords requiring action</p>
                     </div>
-                    <div className="rounded-2xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 p-5">
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('sensitive')}
+                      className="text-left rounded-2xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 p-5 hover:border-red-400 dark:hover:border-red-600 transition cursor-pointer"
+                    >
                       <div className="flex items-center gap-2 mb-2">
                         <TrendingDown size={18} className="text-red-600" />
                         <p className="text-sm font-semibold text-red-800 dark:text-red-200">Sensitive</p>
                       </div>
                       <p className="text-3xl font-bold text-red-700 dark:text-red-300">{sensitiveCount}</p>
-                      <p className="text-xs text-red-600 dark:text-red-400 mt-1">Sensitive items in vault</p>
-                    </div>
+                      <p className="text-xs text-red-600 dark:text-red-400 mt-1">Click to view sensitive items</p>
+                    </button>
                   </div>
                 )}
 
@@ -344,7 +374,7 @@ function PasswordHealthPage() {
                     passwords={weakPasswords}
                     emptyMessage="No weak passwords found"
                     columns={['name', 'login', 'strength']}
-                    onNavigateVault={(slug) => navigate(`/vaults/${slug}`)}
+                    onNavigateVault={handleNavigateToItemVault}
                   />
                 )}
 
@@ -353,7 +383,7 @@ function PasswordHealthPage() {
                     passwords={oldPasswords}
                     emptyMessage="No old passwords found"
                     columns={['name', 'login', 'age']}
-                    onNavigateVault={(slug) => navigate(`/vaults/${slug}`)}
+                    onNavigateVault={handleNavigateToItemVault}
                   />
                 )}
 
@@ -362,7 +392,16 @@ function PasswordHealthPage() {
                     passwords={atRiskPasswords}
                     emptyMessage="No at-risk passwords found"
                     columns={['name', 'login', 'vault']}
-                    onNavigateVault={(slug) => navigate(`/vaults/${slug}`)}
+                    onNavigateVault={handleNavigateToItemVault}
+                  />
+                )}
+
+                {activeTab === 'sensitive' && (
+                  <PasswordTable
+                    passwords={sensitivePasswords}
+                    emptyMessage="No sensitive items found"
+                    columns={['name', 'login', 'vault']}
+                    onNavigateVault={handleNavigateToItemVault}
                   />
                 )}
               </div>
@@ -402,9 +441,9 @@ function PasswordTable({ passwords, emptyMessage, columns, onNavigateVault }) {
                 )}
               </div>
 
-              {pw.vault?.slug && (
+              {(pw.vault?.slug || pw.vault?.type === 'PERSONAL') && (
                 <button
-                  onClick={() => onNavigateVault?.(pw.vault.slug)}
+                  onClick={() => onNavigateVault?.(pw)}
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-900/30 dark:text-indigo-400 shrink-0 transition"
                 >
                   <ExternalLink size={12} />
@@ -480,14 +519,14 @@ function PasswordTable({ passwords, emptyMessage, columns, onNavigateVault }) {
                 {columns.includes('vault') && (
                   <td className="px-4 py-3">
                     <span className="text-xs font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-700 px-2.5 py-1 rounded-lg">
-                      {pw.vault?.name || '-'}
+                      {pw.folder?.name ? `${pw.vault?.name || 'Vault'} • ${pw.folder.name}` : pw.vault?.name || '-'}
                     </span>
                   </td>
                 )}
                 <td className="px-4 py-3 text-right">
-                  {pw.vault?.slug && (
+                  {(pw.vault?.slug || pw.vault?.type === 'PERSONAL') && (
                     <button
-                      onClick={() => onNavigateVault?.(pw.vault.slug)}
+                      onClick={() => onNavigateVault?.(pw)}
                       className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-medium bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-900/20 dark:text-indigo-400 dark:hover:bg-indigo-900/30 transition"
                     >
                       <ExternalLink size={12} />

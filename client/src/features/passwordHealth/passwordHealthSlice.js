@@ -30,6 +30,7 @@ const initialState = {
   weakPasswords: [],
   oldPasswords: [],
   atRiskPasswords: [],
+  sensitivePasswords: [],
   recommendations: [],
   loading: false,
   error: null,
@@ -58,6 +59,7 @@ const passwordHealthSlice = createSlice({
         state.weakPasswords = action.payload.weakPasswords || [];
         state.oldPasswords = action.payload.oldPasswords || [];
         state.atRiskPasswords = action.payload.atRiskPasswords || [];
+        state.sensitivePasswords = action.payload.sensitivePasswords || [];
         state.recommendations = action.payload.recommendations || [];
       })
       .addCase(fetchPasswordHealth.rejected, (state, action) => {

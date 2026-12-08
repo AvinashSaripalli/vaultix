@@ -50,7 +50,8 @@ const getPasswordHealth = async (req, res) => {
         createdAt: true,
         updatedAt: true,
         lastUpdatedAt: true,
-        vault: { select: { id: true, name: true } },
+        vault: { select: { id: true, name: true, slug: true, type: true } },
+        folder: { select: { id: true, name: true } },
       },
     });
 
@@ -181,6 +182,17 @@ const getPasswordHealth = async (req, res) => {
         login: p.login,
         url: p.url,
         vault: p.vault,
+        folder: p.folder,
+      })),
+      sensitivePasswords: sensitive.map((p) => ({
+        id: p.id,
+        name: p.name,
+        type: p.type,
+        login: p.login,
+        url: p.url,
+        vault: p.vault,
+        folder: p.folder,
+        updatedAt: p.lastUpdatedAt || p.updatedAt,
       })),
       recommendations,
     });
