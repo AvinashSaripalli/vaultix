@@ -166,6 +166,7 @@ const getPasswordHealth = async (req, res) => {
         url: p.url,
         strengthScore: p.strengthScore,
         vault: p.vault,
+        folder: p.folder,
       })),
       oldPasswords: old.map((p) => ({
         id: p.id,
@@ -175,6 +176,7 @@ const getPasswordHealth = async (req, res) => {
         createdAt: p.createdAt,
         updatedAt: p.lastUpdatedAt || p.updatedAt,
         vault: p.vault,
+        folder: p.folder,
       })),
       atRiskPasswords: atRisk.map((p) => ({
         id: p.id,

@@ -82,12 +82,17 @@ function PasswordHealthPage() {
   ];
 
   const handleNavigateToItemVault = (pw) => {
+    const params = new URLSearchParams();
+    if (pw?.folder?.id) params.set('folderId', pw.folder.id);
+    if (pw?.id) params.set('itemId', pw.id);
+    const qs = params.toString() ? `?${params.toString()}` : '';
+
     if (pw?.vault?.type === 'PERSONAL') {
-      navigate('/my-vault');
+      navigate(`/my-vault${qs}`);
       return;
     }
     const slug = pw?.vault?.slug || firstCompanyVaultSlug;
-    if (slug) navigate(`/vaults/${slug}`);
+    if (slug) navigate(`/vaults/${slug}${qs}`);
   };
 
   return (

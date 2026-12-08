@@ -257,6 +257,38 @@ function VaultPage() {
   }, [dispatch, selectedVault?.id]);
 
   useEffect(() => {
+    const targetFolderId = searchParams.get('folderId');
+    const targetItemId = searchParams.get('itemId');
+    if (!targetFolderId && !targetItemId) return;
+
+    let applied = false;
+    if (targetFolderId && folders.some((f) => f.id === targetFolderId)) {
+      dispatch(selectFolder(targetFolderId));
+      applied = true;
+    }
+    if (targetItemId && passwords.some((p) => p.id === targetItemId)) {
+      const matched = passwords.find((p) => p.id === targetItemId);
+      if (!targetFolderId && matched?.folderId) {
+        dispatch(selectFolder(matched.folderId));
+      }
+      dispatch(selectPassword(targetItemId));
+      applied = true;
+    }
+
+    if (applied) {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.delete('folderId');
+          next.delete('itemId');
+          return next;
+        },
+        { replace: true }
+      );
+    }
+  }, [searchParams, setSearchParams, folders, passwords, dispatch]);
+
+  useEffect(() => {
     if (selectedVault?.id && canViewTrash) {
       dispatch(fetchVaultTrash(selectedVault.id));
       dispatch(fetchVaultFolderTrash(selectedVault.id));

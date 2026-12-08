@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
+import { useSearchParams } from 'react-router-dom';
 import { Trash2, RotateCcw, Folder, Lock, Search } from 'lucide-react';
 import AppLayout from '../../components/layout/AppLayout';
 
@@ -95,6 +96,39 @@ function MyVaultPage() {
   const [trashOpen, setTrashOpen] = useState(false);
 
   const { sessionMasterPassword } = useSelector((state) => state.auth);
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  useEffect(() => {
+    const targetFolderId = searchParams.get('folderId');
+    const targetItemId = searchParams.get('itemId');
+    if (!targetFolderId && !targetItemId) return;
+
+    let applied = false;
+    if (targetFolderId && folders.some((f) => f.id === targetFolderId)) {
+      setSelectedFolderId(targetFolderId);
+      applied = true;
+    }
+    if (targetItemId && passwords.some((p) => p.id === targetItemId)) {
+      const matched = passwords.find((p) => p.id === targetItemId);
+      if (!targetFolderId && matched?.folderId) {
+        setSelectedFolderId(matched.folderId);
+      }
+      setSelectedPasswordId(targetItemId);
+      applied = true;
+    }
+
+    if (applied) {
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.delete('folderId');
+          next.delete('itemId');
+          return next;
+        },
+        { replace: true }
+      );
+    }
+  }, [searchParams, setSearchParams, folders, passwords]);
 
   useEffect(() => {
     dispatch(fetchMyVault());
