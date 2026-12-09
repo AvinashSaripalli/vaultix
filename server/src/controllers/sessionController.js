@@ -9,9 +9,12 @@ const hashRefreshToken = (token) =>
 
 const getActiveSessions = async (req, res) => {
   try {
-    const where = ['SUPER_ADMIN', 'ADMIN'].includes(req.user.role)
-      ? {}
-      : { userId: req.user.id };
+    const where =
+      req.user.role === 'SUPER_ADMIN'
+        ? {}
+        : req.user.role === 'ADMIN'
+        ? { user: { role: { not: 'SUPER_ADMIN' } } }
+        : { userId: req.user.id };
 
     const sessions = await prisma.refreshToken.findMany({
       where: {
@@ -107,6 +110,7 @@ const revokeSession = async (req, res) => {
 
     const session = await prisma.refreshToken.findUnique({
       where: { id: sessionId },
+      include: { user: { select: { role: true } } },
     });
 
     if (!session) {
@@ -115,6 +119,10 @@ const revokeSession = async (req, res) => {
 
     if (!['SUPER_ADMIN', 'ADMIN'].includes(req.user.role) && session.userId !== req.user.id) {
       return res.status(403).json({ message: 'Not authorized to revoke this session' });
+    }
+
+    if (req.user.role === 'ADMIN' && session.user?.role === 'SUPER_ADMIN') {
+      return res.status(403).json({ message: 'Admins cannot revoke Super Admin sessions' });
     }
 
     await prisma.refreshToken.update({
@@ -161,20 +169,17 @@ const revokeAllSessions = async (req, res) => {
       return res.json({ message: 'All other sessions revoked successfully' });
     }
 
-    // Admins revoke every session except their own current session.
-    if (currentTokenHash) {
-      await prisma.refreshToken.updateMany({
-        where: { revokedAt: null, tokenHash: { not: currentTokenHash } },
-        data: { revokedAt: new Date() },
-      });
-    } else {
-      await prisma.refreshToken.updateMany({
-        where: { revokedAt: null },
-        data: { revokedAt: new Date() },
-      });
-    }
-
-    res.json({ message: 'All other sessions revoked successfully' });
+    // Admins/Super Admins revoke sessions (Admins cannot revoke Super Admin sessions).
+    const adminWhere = {
+      revokedAt: null,
+      ...(currentTokenHash ? { tokenHash: { not: currentTokenHash } } : {}),
+      ...(req.user.role === 'ADMIN' ? { user: { role: { not: 'SUPER_ADMIN' } } } : {}),
+    };
+    await prisma.refreshToken.updateMany({
+      where: adminWhere,
+      data: { revokedAt: new Date() },
+    });
+    return res.json({ message: 'All other sessions revoked successfully' });
   } catch (error) {
     console.error('Revoke all sessions error:', error);
     res.status(500).json({ message: 'Server error' });

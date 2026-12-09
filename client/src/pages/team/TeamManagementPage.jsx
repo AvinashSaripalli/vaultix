@@ -227,6 +227,21 @@ function TeamManagementPage() {
               />
             </div>
 
+            <div className="mb-5 grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs">
+              <div className="rounded-2xl border border-purple-200/80 dark:border-purple-900/60 bg-purple-50/60 dark:bg-purple-950/20 px-3.5 py-2.5">
+                <span className="font-bold text-purple-700 dark:text-purple-300">Super Admin</span>
+                <p className="text-slate-600 dark:text-slate-400 mt-0.5">Org Owner: full Company Vaults, System Settings, Team &amp; Dual-Admin Approvals.</p>
+              </div>
+              <div className="rounded-2xl border border-indigo-200/80 dark:border-indigo-900/60 bg-indigo-50/60 dark:bg-indigo-950/20 px-3.5 py-2.5">
+                <span className="font-bold text-indigo-700 dark:text-indigo-300">Admin</span>
+                <p className="text-slate-600 dark:text-slate-400 mt-0.5">People &amp; Dept Ops: manages Team &amp; Departments; Company folders follow explicit grants.</p>
+              </div>
+              <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/40 px-3.5 py-2.5">
+                <span className="font-bold text-slate-800 dark:text-slate-200">User / Member</span>
+                <p className="text-slate-600 dark:text-slate-400 mt-0.5">Vault User: full Personal Vault plus only assigned Company folders &amp; shared items.</p>
+              </div>
+            </div>
+
           {loading && <p className="text-slate-500 dark:text-slate-400">Loading users...</p>}
 
           {error && (

@@ -1,4 +1,5 @@
 const prisma = require('../config/prisma');
+const { getFolderAccess } = require('../utils/permissions');
 
 const OLD_DAYS_THRESHOLD = 180;
 
@@ -30,9 +31,31 @@ const BREACHED_PASSWORDS = new Set([
 
 const getPasswordHealth = async (req, res) => {
   try {
-    const where = ['SUPER_ADMIN', 'ADMIN'].includes(req.user.role)
-      ? { vault: { type: 'COMPANY' }, deletedAt: null }
-      : { vault: { ownerId: req.user.id, type: 'PERSONAL' }, deletedAt: null };
+    let where;
+    if (req.user.role === 'SUPER_ADMIN') {
+      where = { vault: { type: 'COMPANY' }, deletedAt: null };
+    } else if (req.user.role === 'ADMIN') {
+      const companyFolders = await prisma.folder.findMany({
+        where: { vault: { type: 'COMPANY' }, deletedAt: null },
+        select: { id: true },
+      });
+      const accessibleFolderIds = [];
+      for (const f of companyFolders) {
+        const access = await getFolderAccess(f.id, req.user.id);
+        if (access && access !== 'FORBIDDEN') {
+          accessibleFolderIds.push(f.id);
+        }
+      }
+      where = {
+        deletedAt: null,
+        OR: [
+          { vault: { ownerId: req.user.id, type: 'PERSONAL' } },
+          ...(accessibleFolderIds.length > 0 ? [{ folderId: { in: accessibleFolderIds } }] : []),
+        ],
+      };
+    } else {
+      where = { vault: { ownerId: req.user.id, type: 'PERSONAL' }, deletedAt: null };
+    }
 
     const passwords = await prisma.passwordEntry.findMany({
       where,

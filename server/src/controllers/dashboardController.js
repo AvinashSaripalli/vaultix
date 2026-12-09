@@ -26,7 +26,7 @@ const getAccessibleCompanyScope = async (user) => {
   });
   const vaultIds = vaults.map((v) => v.id);
 
-  if (['SUPER_ADMIN', 'ADMIN'].includes(user.role)) {
+  if (user.role === 'SUPER_ADMIN') {
     return { vaultIds, folderIds: null, isAdmin: true };
   }
 

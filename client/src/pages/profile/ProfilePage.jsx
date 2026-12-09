@@ -254,6 +254,13 @@ function InfoTab({ user, loading, dispatch, onSuccess, onError }) {
             <span className="text-slate-500 dark:text-slate-400">Role</span>
             <span className="font-medium text-slate-800 dark:text-slate-200">{user?.role || 'USER'}</span>
           </div>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            {user?.role === 'SUPER_ADMIN'
+              ? 'Organization Owner: full access to all Company Vaults, System Settings, Team, and Dual-Admin Approvals.'
+              : user?.role === 'ADMIN'
+              ? 'People & Department Ops: manages Team & Departments; Company Vault access follows explicit folder permissions.'
+              : 'Vault Member: full control of your Personal Vault plus assigned Company folders and shared items.'}
+          </p>
           <div className="flex justify-between gap-2">
             <span className="text-slate-500 dark:text-slate-400">Account Created</span>
             <span className="font-medium text-slate-800 dark:text-slate-200">
