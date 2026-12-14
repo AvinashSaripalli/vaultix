@@ -61,6 +61,27 @@ export default function MobileVaultsScreen({
     const direct = f.permissions?.find((p) => p.userId === currentUser?.id || p.user?.id === currentUser?.id)?.accessLevel;
     return direct === 'ADMINISTRATOR';
   };
+  const canCreateOrManageFolders =
+    selectedVault?.type === 'PERSONAL' ||
+    currentUser?.role === 'SUPER_ADMIN' ||
+    currentUser?.role === 'ADMIN';
+  const getUserFolderAccess = (f) => {
+    if (!f) return null;
+    if (currentUser?.role === 'SUPER_ADMIN' || currentUser?.role === 'ADMIN') return 'ADMINISTRATOR';
+    const direct = f.permissions?.find((p) => p.userId === currentUser?.id || p.user?.id === currentUser?.id)?.accessLevel || null;
+    const dept = f.departmentMembers?.find((dm) => dm.user?.id === currentUser?.id || dm.userId === currentUser?.id)?.accessLevel || null;
+    if (direct === 'FORBIDDEN' || (dept === 'FORBIDDEN' && !direct)) return 'FORBIDDEN';
+    const RANK = { AUTOFILL_ONLY: 0, READ_ONLY: 1, READ_WRITE: 2, FULL_ACCESS: 3, ADMINISTRATOR: 4 };
+    if (!direct && !dept) return null;
+    if (!direct) return dept;
+    if (!dept) return direct;
+    return (RANK[direct] ?? -1) >= (RANK[dept] ?? -1) ? direct : dept;
+  };
+  const canAddItem =
+    selectedVault?.type === 'PERSONAL' ||
+    currentUser?.role === 'SUPER_ADMIN' ||
+    currentUser?.role === 'ADMIN' ||
+    folders.some((f) => ['ADMINISTRATOR', 'FULL_ACCESS', 'READ_WRITE'].includes(getUserFolderAccess(f)));
   const [search, setSearch] = useState('');
   const [selectedFilter, setSelectedFilter] = useState('ALL');
   const [showFilterMenu, setShowFilterMenu] = useState(false);
@@ -179,18 +200,20 @@ export default function MobileVaultsScreen({
               )}
             </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                hapticLight();
-                onOpenFolderManager?.();
-              }}
-              className="w-9 h-9 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 flex items-center justify-center active:scale-95 transition shadow-xs"
-              title="Manage Folders"
-              aria-label="Manage Folders"
-            >
-              <Folder size={15} />
-            </button>
+            {canCreateOrManageFolders && (
+              <button
+                type="button"
+                onClick={() => {
+                  hapticLight();
+                  onOpenFolderManager?.();
+                }}
+                className="w-9 h-9 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 flex items-center justify-center active:scale-95 transition shadow-xs"
+                title="Manage Folders"
+                aria-label="Manage Folders"
+              >
+                <Folder size={15} />
+              </button>
+            )}
 
             <button
               type="button"
@@ -541,19 +564,21 @@ export default function MobileVaultsScreen({
       </div>
 
       {/* Thumb-Friendly Floating "+ New" Action Button */}
-      <button
-        type="button"
-        onClick={() => {
-          hapticMedium();
-          onAddNewItem?.();
-        }}
-        className="fixed bottom-24 right-4 z-30 h-11 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-lg shadow-indigo-600/35 active:scale-95 transition"
-        title="Add New Item"
-        aria-label="Add New Item"
-      >
-        <Plus size={16} />
-        <span>New</span>
-      </button>
+      {canAddItem && (
+        <button
+          type="button"
+          onClick={() => {
+            hapticMedium();
+            onAddNewItem?.();
+          }}
+          className="fixed bottom-24 right-4 z-30 h-11 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-lg shadow-indigo-600/35 active:scale-95 transition"
+          title="Add New Item"
+          aria-label="Add New Item"
+        >
+          <Plus size={16} />
+          <span>New</span>
+        </button>
+      )}
 
       {/* Searchable Folder Picker Bottom Sheet */}
       {showFolderPicker && (
@@ -574,18 +599,20 @@ export default function MobileVaultsScreen({
             <div className="px-4 py-2.5 flex items-center justify-between gap-2 border-b border-slate-100 dark:border-slate-800">
               <h3 className="text-sm font-black text-slate-900 dark:text-white">Select Folder</h3>
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    hapticLight();
-                    closeFolderPicker();
-                    onOpenFolderManager?.();
-                  }}
-                  className="px-2.5 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 text-[11px] font-bold inline-flex items-center gap-1 active:scale-95 transition"
-                >
-                  <Plus size={12} />
-                  <span>New Folder</span>
-                </button>
+                {canCreateOrManageFolders && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      hapticLight();
+                      closeFolderPicker();
+                      onOpenFolderManager?.();
+                    }}
+                    className="px-2.5 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 text-[11px] font-bold inline-flex items-center gap-1 active:scale-95 transition"
+                  >
+                    <Plus size={12} />
+                    <span>New Folder</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={closeFolderPicker}
