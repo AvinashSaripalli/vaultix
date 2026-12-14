@@ -145,7 +145,7 @@ const exportFullBackup = async (req, res) => {
       data: {
         id: await generateId('activityLog'),
         userId: req.user.id,
-        action: 'EXPORT_FULL_BACKUP',
+        action: 'EXPORT_PASSWORDS',
         targetType: 'POLICY',
         targetId: 'default',
         metadata: {
@@ -694,7 +694,7 @@ const restoreFullBackup = async (req, res) => {
         data: {
           id: await generateId('activityLog'),
           userId: req.user.id,
-          action: 'RESTORE_FULL_BACKUP',
+          action: 'IMPORT_PASSWORDS',
           targetType: 'POLICY',
           targetId: 'default',
           metadata: {
