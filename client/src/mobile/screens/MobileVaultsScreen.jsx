@@ -53,7 +53,14 @@ export default function MobileVaultsScreen({
   onOpenFolderMembers,
   selectedFolderId: controlledFolderId,
   onSelectFolderId,
+  currentUser,
 }) {
+  const canManageFolder = (f) => {
+    if (!f) return false;
+    if (currentUser?.role === 'SUPER_ADMIN' || currentUser?.role === 'ADMIN') return true;
+    const direct = f.permissions?.find((p) => p.userId === currentUser?.id || p.user?.id === currentUser?.id)?.accessLevel;
+    return direct === 'ADMINISTRATOR';
+  };
   const [search, setSearch] = useState('');
   const [selectedFilter, setSelectedFilter] = useState('ALL');
   const [showFilterMenu, setShowFilterMenu] = useState(false);
@@ -418,18 +425,20 @@ export default function MobileVaultsScreen({
                     <Users size={11} />
                     <span>Members</span>
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      hapticLight();
-                      onOpenShareFolder?.(activeFolder);
-                    }}
-                    className="px-2 py-1 rounded-lg bg-indigo-600 text-white flex items-center gap-1 text-[10px] font-bold shadow-xs active:scale-95 transition"
-                    title="Share Folder"
-                  >
-                    <Share2 size={11} />
-                    <span>Share</span>
-                  </button>
+                  {canManageFolder(activeFolder) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        hapticLight();
+                        onOpenShareFolder?.(activeFolder);
+                      }}
+                      className="px-2 py-1 rounded-lg bg-indigo-600 text-white flex items-center gap-1 text-[10px] font-bold shadow-xs active:scale-95 transition"
+                      title="Share Folder"
+                    >
+                      <Share2 size={11} />
+                      <span>Share</span>
+                    </button>
+                  )}
                 </>
               )}
 
@@ -705,20 +714,22 @@ export default function MobileVaultsScreen({
                             >
                               <Users size={12} />
                             </button>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                hapticLight();
-                                closeFolderPicker();
-                                onOpenShareFolder?.(f);
-                              }}
-                              className="w-7 h-7 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center"
-                              title="Share Folder"
-                              aria-label="Share Folder"
-                            >
-                              <Share2 size={12} />
-                            </button>
+                            {canManageFolder(f) && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  hapticLight();
+                                  closeFolderPicker();
+                                  onOpenShareFolder?.(f);
+                                }}
+                                className="w-7 h-7 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center"
+                                title="Share Folder"
+                                aria-label="Share Folder"
+                              >
+                                <Share2 size={12} />
+                              </button>
+                            )}
                           </>
                         )}
                         {selected && (

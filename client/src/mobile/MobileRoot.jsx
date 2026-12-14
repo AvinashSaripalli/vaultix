@@ -609,6 +609,7 @@ export default function MobileRoot() {
           onOpenSharedWithMe={() => setIsSharedWithMeOpen(true)}
           onOpenShareFolder={handleOpenShareFolder}
           onOpenFolderMembers={handleOpenFolderMembers}
+          currentUser={user}
           selectedFolderId={selectedFolderId}
           onSelectFolderId={setSelectedFolderId}
         />
@@ -666,35 +667,48 @@ export default function MobileRoot() {
           canRevealAndCopy={(() => {
             const isPersonal = currentVault?.type === 'PERSONAL' || selectedItem?.vaultId === myVaultObj?.id;
             const isAdmin = user?.role === 'SUPER_ADMIN' || user?.role === 'ADMIN';
+            if (isPersonal || isAdmin) return true;
             const folder = currentFolders?.find((f) => f.id === selectedItem?.folderId);
-            const access = folder?.myAccess || folder?.accessLevel || selectedItem?.accessLevel;
-            return isPersonal || isAdmin || access !== 'AUTOFILL_ONLY';
+            const direct = folder?.permissions?.find((p) => p.userId === user?.id || p.user?.id === user?.id)?.accessLevel || null;
+            const dept = folder?.departmentMembers?.find((dm) => dm.user?.id === user?.id || dm.userId === user?.id)?.accessLevel || null;
+            if (direct === 'FORBIDDEN' || (dept === 'FORBIDDEN' && !direct)) return false;
+            const RANK = { AUTOFILL_ONLY: 0, READ_ONLY: 1, READ_WRITE: 2, FULL_ACCESS: 3, ADMINISTRATOR: 4 };
+            const access = !direct && !dept ? (selectedItem?.accessLevel || null) : !direct ? dept : !dept ? direct : (RANK[direct] ?? -1) >= (RANK[dept] ?? -1) ? direct : dept;
+            return access !== 'AUTOFILL_ONLY';
           })()}
           onClose={() => setSelectedItem(null)}
           onCopyText={(text, label) => {
             secureCopyText(text, label);
             showToast(`${label} Copied`);
           }}
-          onEdit={
-            (() => {
-              const isPersonal = currentVault?.type === 'PERSONAL' || selectedItem?.vaultId === myVaultObj?.id;
-              const isAdmin = user?.role === 'SUPER_ADMIN' || user?.role === 'ADMIN';
-              const folder = currentFolders?.find((f) => f.id === selectedItem?.folderId);
-              const access = folder?.myAccess || folder?.accessLevel || selectedItem?.accessLevel;
-              const canEdit = isPersonal || isAdmin || ['ADMINISTRATOR', 'FULL_ACCESS', 'READ_WRITE'].includes(access);
-              return canEdit ? (item, pwd, nt, flds) => handleOpenEditItem(item, pwd, nt, flds) : null;
-            })()
-          }
-          onShare={
-            (() => {
-              const isPersonal = currentVault?.type === 'PERSONAL' || selectedItem?.vaultId === myVaultObj?.id;
-              const isAdmin = user?.role === 'SUPER_ADMIN' || user?.role === 'ADMIN';
-              const folder = currentFolders?.find((f) => f.id === selectedItem?.folderId);
-              const access = folder?.myAccess || folder?.accessLevel || selectedItem?.accessLevel;
-              const canShare = isPersonal || isAdmin || ['ADMINISTRATOR', 'FULL_ACCESS'].includes(access);
-              return canShare ? (item) => handleOpenShareItem(item) : null;
-            })()
-          }
+          onEdit={(() => {
+            const isPersonal = currentVault?.type === 'PERSONAL' || selectedItem?.vaultId === myVaultObj?.id;
+            const isAdmin = user?.role === 'SUPER_ADMIN' || user?.role === 'ADMIN';
+            if (isPersonal || isAdmin) return (item, pwd, nt, flds) => handleOpenEditItem(item, pwd, nt, flds);
+            const folder = currentFolders?.find((f) => f.id === selectedItem?.folderId);
+            const direct = folder?.permissions?.find((p) => p.userId === user?.id || p.user?.id === user?.id)?.accessLevel || null;
+            const dept = folder?.departmentMembers?.find((dm) => dm.user?.id === user?.id || dm.userId === user?.id)?.accessLevel || null;
+            if (direct === 'FORBIDDEN' || (dept === 'FORBIDDEN' && !direct)) return null;
+            const RANK = { AUTOFILL_ONLY: 0, READ_ONLY: 1, READ_WRITE: 2, FULL_ACCESS: 3, ADMINISTRATOR: 4 };
+            const access = !direct && !dept ? (selectedItem?.accessLevel || null) : !direct ? dept : !dept ? direct : (RANK[direct] ?? -1) >= (RANK[dept] ?? -1) ? direct : dept;
+            return ['ADMINISTRATOR', 'FULL_ACCESS', 'READ_WRITE'].includes(access)
+              ? (item, pwd, nt, flds) => handleOpenEditItem(item, pwd, nt, flds)
+              : null;
+          })()}
+          onShare={(() => {
+            const isPersonal = currentVault?.type === 'PERSONAL' || selectedItem?.vaultId === myVaultObj?.id;
+            const isAdmin = user?.role === 'SUPER_ADMIN' || user?.role === 'ADMIN';
+            if (isPersonal || isAdmin) return (item) => handleOpenShareItem(item);
+            const folder = currentFolders?.find((f) => f.id === selectedItem?.folderId);
+            const direct = folder?.permissions?.find((p) => p.userId === user?.id || p.user?.id === user?.id)?.accessLevel || null;
+            const dept = folder?.departmentMembers?.find((dm) => dm.user?.id === user?.id || dm.userId === user?.id)?.accessLevel || null;
+            if (direct === 'FORBIDDEN' || (dept === 'FORBIDDEN' && !direct)) return null;
+            const RANK = { AUTOFILL_ONLY: 0, READ_ONLY: 1, READ_WRITE: 2, FULL_ACCESS: 3, ADMINISTRATOR: 4 };
+            const access = !direct && !dept ? (selectedItem?.accessLevel || null) : !direct ? dept : !dept ? direct : (RANK[direct] ?? -1) >= (RANK[dept] ?? -1) ? direct : dept;
+            return ['ADMINISTRATOR', 'FULL_ACCESS'].includes(access)
+              ? (item) => handleOpenShareItem(item)
+              : null;
+          })()}
           onTransferToCompany={
             (currentVault?.type === 'PERSONAL' || selectedItem?.vaultId === myVaultObj?.id)
               ? (item) => {
@@ -703,31 +717,33 @@ export default function MobileRoot() {
                 }
               : null
           }
-          onDelete={
-            (() => {
-              const isPersonal = currentVault?.type === 'PERSONAL' || selectedItem?.vaultId === myVaultObj?.id;
-              const isAdmin = user?.role === 'SUPER_ADMIN' || user?.role === 'ADMIN';
-              const folder = currentFolders?.find((f) => f.id === selectedItem?.folderId);
-              const access = folder?.myAccess || folder?.accessLevel || selectedItem?.accessLevel;
-              const canDelete = isPersonal || isAdmin || ['ADMINISTRATOR', 'FULL_ACCESS'].includes(access);
-              if (!canDelete) return null;
-              return async (item) => {
-                if (window.confirm(`Move "${item.name}" to Trash?`)) {
-                  if (currentVault?.type === 'PERSONAL' || item.vaultId === myVaultObj?.id) {
-                    await dispatch(deleteMyVaultPassword(item.id));
-                    dispatch(fetchMyVault());
-                  } else {
-                    await dispatch(deletePassword(item.id));
-                    if (currentVault?.id) {
-                      dispatch(fetchPasswordsByVault(currentVault.id));
-                    }
+          onDelete={(() => {
+            const isPersonal = currentVault?.type === 'PERSONAL' || selectedItem?.vaultId === myVaultObj?.id;
+            const isAdmin = user?.role === 'SUPER_ADMIN' || user?.role === 'ADMIN';
+            const folder = currentFolders?.find((f) => f.id === selectedItem?.folderId);
+            const direct = folder?.permissions?.find((p) => p.userId === user?.id || p.user?.id === user?.id)?.accessLevel || null;
+            const dept = folder?.departmentMembers?.find((dm) => dm.user?.id === user?.id || dm.userId === user?.id)?.accessLevel || null;
+            const isForbidden = !isPersonal && !isAdmin && (direct === 'FORBIDDEN' || (dept === 'FORBIDDEN' && !direct));
+            const RANK = { AUTOFILL_ONLY: 0, READ_ONLY: 1, READ_WRITE: 2, FULL_ACCESS: 3, ADMINISTRATOR: 4 };
+            const access = !direct && !dept ? (selectedItem?.accessLevel || null) : !direct ? dept : !dept ? direct : (RANK[direct] ?? -1) >= (RANK[dept] ?? -1) ? direct : dept;
+            const canDelete = isPersonal || isAdmin || (!isForbidden && ['ADMINISTRATOR', 'FULL_ACCESS'].includes(access));
+            if (!canDelete) return null;
+            return async (item) => {
+              if (window.confirm(`Move "${item.name}" to Trash?`)) {
+                if (currentVault?.type === 'PERSONAL' || item.vaultId === myVaultObj?.id) {
+                  await dispatch(deleteMyVaultPassword(item.id));
+                  dispatch(fetchMyVault());
+                } else {
+                  await dispatch(deletePassword(item.id));
+                  if (currentVault?.id) {
+                    dispatch(fetchPasswordsByVault(currentVault.id));
                   }
-                  setSelectedItem(null);
-                  showToast(`Moved "${item.name}" to Trash`);
                 }
-              };
-            })()
-          }
+                setSelectedItem(null);
+                showToast(`Moved "${item.name}" to Trash`);
+              }
+            };
+          })()}
         />
       )}
 
