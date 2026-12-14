@@ -28,6 +28,7 @@ const sessionRoutes = require('./routes/sessionRoutes');
 const organizationPolicyRoutes = require('./routes/organizationPolicyRoutes');
 const approvalRoutes = require('./routes/approvalRoutes');
 const secureShareRoutes = require('./routes/secureShareRoutes');
+const backupRoutes = require('./routes/backupRoutes');
 
 const app = express();
 
@@ -136,6 +137,7 @@ app.use('/api/v1/organization-policy', organizationPolicyRoutes);
 app.use('/api/v1/admin-approvals', approvalRoutes);
 app.use('/api/v1/secure-links', secureShareRoutes);
 app.use('/api/v1/send', secureShareRoutes);
+app.use('/api/v1/backup', express.json({ limit: '25mb' }), backupRoutes);
 
 app.use('/api', (req, res) => {
   res.status(404).json({ message: 'API endpoint not found' });

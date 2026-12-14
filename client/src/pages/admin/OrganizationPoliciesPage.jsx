@@ -25,8 +25,11 @@ import {
   Megaphone,
   UserPlus,
   X,
+  Archive,
+  Upload,
 } from 'lucide-react';
 import AppLayout from '../../components/layout/AppLayout';
+import BackupRestoreModal from '../../components/admin/BackupRestoreModal';
 import api from '../../services/api';
 import { isSuperAdmin } from '../../utils/roles';
 import { showToast } from '../../utils/toast';
@@ -89,6 +92,7 @@ function OrganizationPoliciesPage() {
   // Active Category Tab & Live Search
   const [activeTab, setActiveTab] = useState('all'); // 'all' | 'auth' | 'session' | 'governance'
   const [policySearch, setPolicySearch] = useState('');
+  const [backupModal, setBackupModal] = useState({ open: false, tab: 'backup' });
 
   const [updatedAt, setUpdatedAt] = useState(null);
   const [updatedBy, setUpdatedBy] = useState(null);
@@ -1277,6 +1281,62 @@ function OrganizationPoliciesPage() {
                 </div>
               )}
 
+              {/* Policy 12: Full Organization Backup & Restore (.vbx + 256-bit Restore Token) */}
+              {((policySearch.trim()
+                ? 'backup restore token vbx export disaster recovery company personal departments permissions'.includes(policySearch.toLowerCase())
+                : activeTab === 'all' || activeTab === 'governance')) && (
+                <div className="bg-white dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700/80 rounded-3xl p-5 sm:p-6 shadow-sm hover:border-slate-300 dark:hover:border-slate-600 transition flex flex-col justify-between">
+                  <div>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <div className="h-10 w-10 rounded-2xl bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                          <Archive size={20} />
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100">
+                              Full Organization Backup
+                            </h2>
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+                              .vbx + Token
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-400">Encrypted Zero-Knowledge Snapshot &amp; Restore</p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-3 leading-relaxed">
+                      Export all Company Vaults, Folders, Credentials, Departments, User Access Permissions, System Settings, and your Personal Vault into an AES-256-GCM <code className="font-mono">.vbx</code> file protected by a generated 256-bit Restore Token.
+                    </p>
+
+                    <div className="mt-4 flex flex-wrap gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setBackupModal({ open: true, tab: 'backup' })}
+                        className="h-10 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition"
+                      >
+                        <Download size={14} />
+                        <span>Create Backup</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setBackupModal({ open: true, tab: 'restore' })}
+                        className="h-10 px-4 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold inline-flex items-center gap-1.5 transition"
+                      >
+                        <Upload size={14} />
+                        <span>Restore from Token</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="mt-5 pt-3.5 border-t border-slate-100 dark:border-slate-700/80 flex items-center justify-between text-[11px] text-slate-400">
+                    <span>Zero-Knowledge E2EE (.vbx)</span>
+                    <span className="font-semibold text-indigo-600 dark:text-indigo-400">256-Bit Restore Token</span>
+                  </div>
+                </div>
+              )}
+
             </div>
 
             {/* Bottom Actions Bar (Sticky Glassmorphic) */}
@@ -1323,6 +1383,12 @@ function OrganizationPoliciesPage() {
         )}
 
       </div>
+
+      <BackupRestoreModal
+        open={backupModal.open}
+        initialTab={backupModal.tab}
+        onClose={() => setBackupModal({ open: false, tab: 'backup' })}
+      />
     </AppLayout>
   );
 }
