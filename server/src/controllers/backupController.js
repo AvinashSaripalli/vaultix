@@ -27,7 +27,7 @@ const exportFullBackup = async (req, res) => {
       loginActivities,
     ] = await Promise.all([
       prisma.vault.findMany({
-        where: { type: 'COMPANY', isArchived: false },
+        where: { type: 'COMPANY' },
         include: {
           permissions: {
             select: { id: true, userId: true, accessLevel: true },
