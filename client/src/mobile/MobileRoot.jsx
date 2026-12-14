@@ -663,13 +663,38 @@ export default function MobileRoot() {
           decryptedFields={decryptedFields}
           isItemRecentlyVerified={isItemRecentlyVerified}
           onRequireVerify={handleRequireSensitiveVerify}
+          canRevealAndCopy={(() => {
+            const isPersonal = currentVault?.type === 'PERSONAL' || selectedItem?.vaultId === myVaultObj?.id;
+            const isAdmin = user?.role === 'SUPER_ADMIN' || user?.role === 'ADMIN';
+            const folder = currentFolders?.find((f) => f.id === selectedItem?.folderId);
+            const access = folder?.myAccess || folder?.accessLevel || selectedItem?.accessLevel;
+            return isPersonal || isAdmin || access !== 'AUTOFILL_ONLY';
+          })()}
           onClose={() => setSelectedItem(null)}
           onCopyText={(text, label) => {
             secureCopyText(text, label);
             showToast(`${label} Copied`);
           }}
-          onEdit={(item, pwd, nt, flds) => handleOpenEditItem(item, pwd, nt, flds)}
-          onShare={(item) => handleOpenShareItem(item)}
+          onEdit={
+            (() => {
+              const isPersonal = currentVault?.type === 'PERSONAL' || selectedItem?.vaultId === myVaultObj?.id;
+              const isAdmin = user?.role === 'SUPER_ADMIN' || user?.role === 'ADMIN';
+              const folder = currentFolders?.find((f) => f.id === selectedItem?.folderId);
+              const access = folder?.myAccess || folder?.accessLevel || selectedItem?.accessLevel;
+              const canEdit = isPersonal || isAdmin || ['ADMINISTRATOR', 'FULL_ACCESS', 'READ_WRITE'].includes(access);
+              return canEdit ? (item, pwd, nt, flds) => handleOpenEditItem(item, pwd, nt, flds) : null;
+            })()
+          }
+          onShare={
+            (() => {
+              const isPersonal = currentVault?.type === 'PERSONAL' || selectedItem?.vaultId === myVaultObj?.id;
+              const isAdmin = user?.role === 'SUPER_ADMIN' || user?.role === 'ADMIN';
+              const folder = currentFolders?.find((f) => f.id === selectedItem?.folderId);
+              const access = folder?.myAccess || folder?.accessLevel || selectedItem?.accessLevel;
+              const canShare = isPersonal || isAdmin || ['ADMINISTRATOR', 'FULL_ACCESS'].includes(access);
+              return canShare ? (item) => handleOpenShareItem(item) : null;
+            })()
+          }
           onTransferToCompany={
             (currentVault?.type === 'PERSONAL' || selectedItem?.vaultId === myVaultObj?.id)
               ? (item) => {

@@ -42,6 +42,7 @@ export default function MobileItemDetailSheet({
   onTransferToCompany,
   isItemRecentlyVerified,
   onRequireVerify,
+  canRevealAndCopy = true,
 }) {
   const [revealed, setRevealed] = useState(false);
   const [copiedField, setCopiedField] = useState(null);
@@ -51,6 +52,7 @@ export default function MobileItemDetailSheet({
   }, [item?.id]);
 
   const checkSensitiveVerification = (callback) => {
+    if (!canRevealAndCopy) return;
     if (!item?.isSensitive) {
       callback?.();
       return;
