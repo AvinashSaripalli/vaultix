@@ -678,21 +678,31 @@ export default function MobileRoot() {
                 }
               : null
           }
-          onDelete={async (item) => {
-            if (window.confirm(`Move "${item.name}" to Trash?`)) {
-              if (currentVault?.type === 'PERSONAL' || item.vaultId === myVaultObj?.id) {
-                await dispatch(deleteMyVaultPassword(item.id));
-                dispatch(fetchMyVault());
-              } else {
-                await dispatch(deletePassword(item.id));
-                if (currentVault?.id) {
-                  dispatch(fetchPasswordsByVault(currentVault.id));
+          onDelete={
+            (() => {
+              const isPersonal = currentVault?.type === 'PERSONAL' || selectedItem?.vaultId === myVaultObj?.id;
+              const isAdmin = user?.role === 'SUPER_ADMIN' || user?.role === 'ADMIN';
+              const folder = currentFolders?.find((f) => f.id === selectedItem?.folderId);
+              const access = folder?.myAccess || folder?.accessLevel || selectedItem?.accessLevel;
+              const canDelete = isPersonal || isAdmin || ['ADMINISTRATOR', 'FULL_ACCESS'].includes(access);
+              if (!canDelete) return null;
+              return async (item) => {
+                if (window.confirm(`Move "${item.name}" to Trash?`)) {
+                  if (currentVault?.type === 'PERSONAL' || item.vaultId === myVaultObj?.id) {
+                    await dispatch(deleteMyVaultPassword(item.id));
+                    dispatch(fetchMyVault());
+                  } else {
+                    await dispatch(deletePassword(item.id));
+                    if (currentVault?.id) {
+                      dispatch(fetchPasswordsByVault(currentVault.id));
+                    }
+                  }
+                  setSelectedItem(null);
+                  showToast(`Moved "${item.name}" to Trash`);
                 }
-              }
-              setSelectedItem(null);
-              showToast(`Moved "${item.name}" to Trash`);
-            }
-          }}
+              };
+            })()
+          }
         />
       )}
 
