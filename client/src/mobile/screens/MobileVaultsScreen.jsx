@@ -163,9 +163,9 @@ export default function MobileVaultsScreen({
   };
 
   return (
-    <div className="flex flex-col min-h-full touch-pan-y bg-slate-50 dark:bg-slate-950 transition-colors duration-200">
+    <div className="flex flex-col min-h-full touch-pan-y bg-transparent">
       {/* Compact 2-Row Sticky Header */}
-      <div className="px-4 pt-3 pb-2.5 space-y-2.5 border-b border-slate-200/80 dark:border-slate-800/80 sticky top-0 bg-slate-50/95 dark:bg-slate-950/95 backdrop-blur-md z-30 transition-colors duration-200">
+      <div className="px-4 pt-3 pb-2.5 space-y-2.5 border-b border-white/10 sticky top-0 bg-[#0B0F1A]/85 backdrop-blur-xl z-30">
         {/* Row 1: Logo, Title & Compact Utility Icons */}
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -231,7 +231,7 @@ export default function MobileVaultsScreen({
         </div>
 
         {/* Row 2: Compact Segmented Vault Switcher */}
-        <div className="grid grid-cols-2 p-1 rounded-2xl bg-slate-200/75 dark:bg-slate-900 border border-slate-300/50 dark:border-slate-800 text-xs font-bold shadow-inner">
+        <div className="grid grid-cols-2 p-1 rounded-2xl bg-white/[0.04] border border-white/10 text-xs font-bold backdrop-blur-md">
           <button
             type="button"
             onClick={() => {
@@ -571,7 +571,7 @@ export default function MobileVaultsScreen({
             hapticMedium();
             onAddNewItem?.();
           }}
-          className="fixed bottom-24 right-4 z-30 h-11 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-lg shadow-indigo-600/35 active:scale-95 transition"
+          className="fixed bottom-24 right-4 z-30 h-11 px-4 rounded-2xl bg-gradient-to-r from-indigo-500 to-cyan-500 hover:from-indigo-400 hover:to-cyan-400 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-lg shadow-indigo-500/35 border border-white/20 active:scale-95 transition"
           title="Add New Item"
           aria-label="Add New Item"
         >
