@@ -376,31 +376,36 @@ export default function MobileVaultsScreen({
             </button>
           )}
 
-          {(showFilterMenu ? CATEGORIES : CATEGORIES.slice(0, 4).concat(CATEGORIES[5])).map((cat) => {
-            const active = selectedFilter === cat.id;
-            return (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => {
-                  hapticLight();
-                  if (cat.id === 'SHARED') {
-                    onOpenSharedWithMe?.();
-                  } else {
-                    setSelectedFilter(cat.id);
-                  }
-                }}
-                className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap transition flex items-center gap-1 shrink-0 ${
-                  active
-                    ? 'bg-indigo-600 text-white shadow-xs'
-                    : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-800'
-                }`}
-              >
-                {cat.icon && <cat.icon size={11} />}
-                <span>{cat.id === 'ALL' ? `All (${passwords.length})` : cat.label}</span>
-              </button>
-            );
-          })}
+          {showFilterMenu && (
+            <div className="flex flex-wrap items-center gap-1.5 pt-1">
+              {CATEGORIES.map((cat) => {
+                const active = selectedFilter === cat.id;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => {
+                      hapticLight();
+                      if (cat.id === 'SHARED') {
+                        onOpenSharedWithMe?.();
+                      } else {
+                        setSelectedFilter(cat.id);
+                      }
+                      setShowFilterMenu(false);
+                    }}
+                    className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap transition flex items-center gap-1 shrink-0 ${
+                      active
+                        ? 'bg-gradient-to-r from-indigo-500 to-cyan-500 text-white shadow-xs'
+                        : 'bg-white/[0.06] text-slate-300 border border-white/10 hover:text-white'
+                    }`}
+                  >
+                    {cat.icon && <cat.icon size={11} />}
+                    <span>{cat.id === 'ALL' ? `All (${passwords.length})` : cat.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
       </div>
 
       {/* Item List */}
