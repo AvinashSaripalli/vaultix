@@ -93,7 +93,7 @@ export default function MobileSettingsScreen({
     <div className="px-5 pt-3 pb-8 space-y-4 touch-pan-y">
       <div>
         <h1 className="text-xl font-black tracking-tight text-slate-900 dark:text-white">Settings</h1>
-        <p className="text-xs text-slate-500 dark:text-slate-400">Security, active sessions, enterprise &amp; theme</p>
+        <p className="text-xs text-slate-400">Security, active sessions, enterprise &amp; theme</p>
       </div>
 
       {/* Profile Inset Card (Tappable to manage credentials) */}
@@ -102,15 +102,15 @@ export default function MobileSettingsScreen({
           hapticLight();
           onOpenProfile?.();
         }}
-        className="p-4 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between shadow-xs cursor-pointer active:scale-98 transition"
+        className="p-4 rounded-3xl bg-white dark:bg-white/[0.05] backdrop-blur-xl border border-slate-200 dark:border-white/10 flex items-center justify-between shadow-xs cursor-pointer active:scale-98 transition"
       >
         <div className="flex items-center gap-3.5 min-w-0">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-indigo-500 to-violet-600 text-white font-black flex items-center justify-center text-lg shadow-md shrink-0">
+          <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-indigo-500 to-violet-600 text-slate-900 dark:text-white font-black flex items-center justify-center text-lg shadow-md shrink-0">
             {user?.fullName?.charAt(0)?.toUpperCase() || 'U'}
           </div>
           <div className="min-w-0">
             <h3 className="text-sm font-bold text-slate-900 dark:text-white truncate">{user?.fullName || 'Vaultix User'}</h3>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{user?.email || ''}</p>
+            <p className="text-[11px] text-slate-400 truncate">{user?.email || ''}</p>
             <span className="inline-block mt-1 px-2 py-0.5 rounded text-[10px] font-bold bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-500/20">
               {user?.role || 'MEMBER'}
             </span>
@@ -124,21 +124,21 @@ export default function MobileSettingsScreen({
 
       {/* Appearance / Theme Switcher */}
       <div className="space-y-1.5">
-        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 px-1">
+        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-1">
           Appearance &amp; Theme
         </span>
-        <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3.5 shadow-xs space-y-3">
+        <div className="rounded-2xl bg-white dark:bg-white/[0.05] backdrop-blur-xl border border-slate-200 dark:border-white/10 p-3.5 shadow-xs space-y-3">
           <div className="flex items-center justify-between text-xs">
             <div className="flex items-center gap-2.5">
               {isDark ? <Moon size={16} className="text-indigo-400" /> : <Sun size={16} className="text-amber-500" />}
               <div>
                 <p className="font-bold text-slate-900 dark:text-white">Color Mode</p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">Choose between Light or OLED Dark</p>
+                <p className="text-[11px] text-slate-400">Choose between Light or OLED Dark</p>
               </div>
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 bg-slate-100 dark:bg-slate-950 p-1 rounded-xl border border-slate-200 dark:border-slate-800/80">
+          <div className="grid grid-cols-2 gap-2 bg-slate-100 dark:bg-slate-950 p-1 rounded-xl border border-slate-200 dark:border-white/10">
             <button
               type="button"
               onClick={() => handleSetTheme('light')}
@@ -157,7 +157,7 @@ export default function MobileSettingsScreen({
               onClick={() => handleSetTheme('dark')}
               className={`py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-95 ${
                 isDark
-                  ? 'bg-indigo-600 text-white shadow-sm'
+                  ? 'bg-indigo-600 text-slate-900 dark:text-white shadow-sm'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
@@ -170,10 +170,10 @@ export default function MobileSettingsScreen({
 
       {/* Security Hub & Multi-Factor */}
       <div className="space-y-1.5">
-        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 px-1">
+        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-1">
           Security &amp; Privacy Hub
         </span>
-        <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 divide-y divide-slate-200 dark:divide-slate-800/80 overflow-hidden shadow-xs">
+        <div className="rounded-2xl bg-white dark:bg-white/[0.05] backdrop-blur-xl border border-slate-200 dark:border-white/10 divide-y divide-slate-200 dark:divide-slate-800/80 overflow-hidden shadow-xs">
           
           {/* Two-Factor Authentication Link */}
           <div
@@ -187,7 +187,7 @@ export default function MobileSettingsScreen({
               <KeyRound size={16} className="text-indigo-600 dark:text-indigo-400" />
               <div>
                 <p className="font-bold text-slate-900 dark:text-white">Two-Factor Authentication (2FA)</p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">TOTP Authenticator &amp; Backup Codes</p>
+                <p className="text-[11px] text-slate-400">TOTP Authenticator &amp; Backup Codes</p>
               </div>
             </div>
             <ChevronRight size={16} className="text-slate-400" />
@@ -205,7 +205,7 @@ export default function MobileSettingsScreen({
               <Smartphone size={16} className="text-indigo-600 dark:text-indigo-400" />
               <div>
                 <p className="font-bold text-slate-900 dark:text-white">Active Sessions &amp; Devices</p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">Review and terminate remote devices</p>
+                <p className="text-[11px] text-slate-400">Review and terminate remote devices</p>
               </div>
             </div>
             <ChevronRight size={16} className="text-slate-400" />
@@ -223,7 +223,7 @@ export default function MobileSettingsScreen({
               <Activity size={16} className="text-indigo-600 dark:text-indigo-400" />
               <div>
                 <p className="font-bold text-slate-900 dark:text-white">Audit Activity Log</p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">Complete immutable vault events</p>
+                <p className="text-[11px] text-slate-400">Complete immutable vault events</p>
               </div>
             </div>
             <ChevronRight size={16} className="text-slate-400" />
@@ -241,7 +241,7 @@ export default function MobileSettingsScreen({
               <Download size={16} className="text-indigo-600 dark:text-indigo-400" />
               <div>
                 <p className="font-bold text-slate-900 dark:text-white">Vault Backup &amp; Migration</p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">Export offline backup or import data</p>
+                <p className="text-[11px] text-slate-400">Export offline backup or import data</p>
               </div>
             </div>
             <ChevronRight size={16} className="text-slate-400" />
@@ -253,7 +253,7 @@ export default function MobileSettingsScreen({
               <Shield size={16} className="text-indigo-600 dark:text-indigo-400" />
               <div>
                 <p className="font-bold text-slate-900 dark:text-white">Biometric Unlock</p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">Face ID / Touch ID / Fingerprint</p>
+                <p className="text-[11px] text-slate-400">Face ID / Touch ID / Fingerprint</p>
               </div>
             </div>
             <input
@@ -270,7 +270,7 @@ export default function MobileSettingsScreen({
               <Clock size={16} className="text-indigo-600 dark:text-indigo-400" />
               <div>
                 <p className="font-bold text-slate-900 dark:text-white">Auto-Lock Timer</p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">Locks vault when backgrounded</p>
+                <p className="text-[11px] text-slate-400">Locks vault when backgrounded</p>
               </div>
             </div>
             <select
@@ -292,7 +292,7 @@ export default function MobileSettingsScreen({
               <Shield size={16} className="text-indigo-600 dark:text-indigo-400" />
               <div>
                 <p className="font-bold text-slate-900 dark:text-white">Clear Clipboard</p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">Purges copied passwords from memory</p>
+                <p className="text-[11px] text-slate-400">Purges copied passwords from memory</p>
               </div>
             </div>
             <select
@@ -312,10 +312,10 @@ export default function MobileSettingsScreen({
       {/* Enterprise & Admin Console (if Admin) */}
       {userIsAdmin && (
         <div className="space-y-1.5">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 px-1">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-1">
             Enterprise Administration
           </span>
-          <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 divide-y divide-slate-200 dark:divide-slate-800/80 overflow-hidden shadow-xs">
+          <div className="rounded-2xl bg-white dark:bg-white/[0.05] backdrop-blur-xl border border-slate-200 dark:border-white/10 divide-y divide-slate-200 dark:divide-slate-800/80 overflow-hidden shadow-xs">
             
             {/* Team Management */}
             <div
@@ -329,7 +329,7 @@ export default function MobileSettingsScreen({
                 <Users size={16} className="text-indigo-600 dark:text-indigo-400" />
                 <div>
                   <p className="font-bold text-slate-900 dark:text-white">Team &amp; User Access</p>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">Manage members, roles &amp; invitations</p>
+                  <p className="text-[11px] text-slate-400">Manage members, roles &amp; invitations</p>
                 </div>
               </div>
               <ChevronRight size={16} className="text-slate-400" />
@@ -347,7 +347,7 @@ export default function MobileSettingsScreen({
                 <Building2 size={16} className="text-indigo-600 dark:text-indigo-400" />
                 <div>
                   <p className="font-bold text-slate-900 dark:text-white">Departments &amp; Groups</p>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">Workspace organizational units</p>
+                  <p className="text-[11px] text-slate-400">Workspace organizational units</p>
                 </div>
               </div>
               <ChevronRight size={16} className="text-slate-400" />
@@ -365,7 +365,7 @@ export default function MobileSettingsScreen({
                 <ShieldAlert size={16} className="text-indigo-600 dark:text-indigo-400" />
                 <div>
                   <p className="font-bold text-slate-900 dark:text-white">Admin Approvals Queue</p>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">Multi-party authorization reviews</p>
+                  <p className="text-[11px] text-slate-400">Multi-party authorization reviews</p>
                 </div>
               </div>
               <ChevronRight size={16} className="text-slate-400" />
@@ -384,7 +384,7 @@ export default function MobileSettingsScreen({
                   <ShieldCheck size={16} className="text-indigo-600 dark:text-indigo-400" />
                   <div>
                     <p className="font-bold text-slate-900 dark:text-white">System Settings</p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">Password rules, lockout &amp; org controls</p>
+                    <p className="text-[11px] text-slate-400">Password rules, lockout &amp; org controls</p>
                   </div>
                 </div>
                 <ChevronRight size={16} className="text-slate-400" />
@@ -396,16 +396,16 @@ export default function MobileSettingsScreen({
 
       {/* App Details */}
       <div className="space-y-1.5">
-        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 px-1">
+        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-1">
           App System
         </span>
-        <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 divide-y divide-slate-200 dark:divide-slate-800/80 overflow-hidden shadow-xs">
+        <div className="rounded-2xl bg-white dark:bg-white/[0.05] backdrop-blur-xl border border-slate-200 dark:border-white/10 divide-y divide-slate-200 dark:divide-slate-800/80 overflow-hidden shadow-xs">
           <div className="p-3.5 flex items-center justify-between text-xs">
             <div className="flex items-center gap-2.5">
               <Sparkles size={16} className="text-indigo-600 dark:text-indigo-400" />
               <div>
                 <p className="font-bold text-slate-900 dark:text-white">Runtime Platform</p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                <p className="text-[11px] text-slate-400">
                   {isMobileNative() ? 'Capacitor Native (Android/iOS)' : 'Mobile Adaptive Webview'}
                 </p>
               </div>

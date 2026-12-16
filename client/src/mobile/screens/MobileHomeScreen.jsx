@@ -45,17 +45,17 @@ export default function MobileHomeScreen({
   return (
     <div className="px-5 pt-3 pb-8 space-y-4 touch-pan-y">
       {/* Top Header: Greeting & Quick Lock */}
-      <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-800/80">
+      <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-white/10">
         <div className="flex items-center gap-2.5">
           {/* White Squircle Logo Badge */}
-          <div className="w-10 h-10 rounded-2xl bg-white border border-slate-200/80 dark:border-white/10 p-1.5 flex items-center justify-center shadow-md shadow-slate-200/50 dark:shadow-none shrink-0">
+          <div className="w-10 h-10 rounded-2xl bg-white border border-slate-200/80 dark:border-slate-200 dark:border-white/10 p-1.5 flex items-center justify-center shadow-md shadow-slate-200/50 dark:shadow-none shrink-0">
             <img src={vaultixLogo} alt="Vaultix" className="w-full h-full object-contain" />
           </div>
           <div>
             <h2 className="text-sm font-bold text-slate-900 dark:text-white leading-tight">
               Good {new Date().getHours() < 12 ? 'morning' : 'afternoon'}, {user?.fullName?.split(' ')[0] || 'there'}
             </h2>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">Vaultix Mobile Workspace</p>
+            <p className="text-[11px] text-slate-400">Vaultix Mobile Workspace</p>
           </div>
         </div>
 
@@ -67,7 +67,7 @@ export default function MobileHomeScreen({
               hapticLight();
               onOpenNotifications?.();
             }}
-            className="w-8 h-8 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 flex items-center justify-center active:scale-95 transition shadow-xs relative"
+            className="w-8 h-8 rounded-xl bg-white dark:bg-white/[0.05] backdrop-blur-xl border border-slate-200 dark:border-white/10 text-slate-300 flex items-center justify-center active:scale-95 transition shadow-xs relative"
             title="Notifications"
           >
             <Bell size={15} />
@@ -82,7 +82,7 @@ export default function MobileHomeScreen({
               hapticLight();
               onLockVault();
             }}
-            className="h-8 px-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-300 hover:text-red-600 dark:hover:text-red-400 hover:border-red-300 dark:hover:border-red-800/60 transition flex items-center gap-1 active:scale-95 shadow-xs"
+            className="h-8 px-2.5 rounded-xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/[0.05] backdrop-blur-xl text-xs font-semibold text-slate-200 hover:text-red-600 dark:hover:text-red-400 hover:border-red-300 dark:hover:border-red-800/60 transition flex items-center gap-1 active:scale-95 shadow-xs"
             title="Lock Vault"
           >
             <LockKeyhole size={14} />
@@ -96,7 +96,7 @@ export default function MobileHomeScreen({
         <div className="space-y-1">
           <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Security Health</span>
           <h3 className="text-xl font-extrabold text-slate-900 dark:text-white">{securityScore}% Secure</h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs text-slate-400">
             {weakPasswords > 0 ? `${weakPasswords} weak password to review` : 'All credentials protected'}
           </p>
         </div>
@@ -125,10 +125,10 @@ export default function MobileHomeScreen({
       <div className="grid grid-cols-2 gap-2.5">
         <div
           onClick={() => onNavigateTab('vaults')}
-          className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1 shadow-xs cursor-pointer active:scale-98 transition"
+          className="p-3.5 rounded-2xl bg-white dark:bg-white/[0.05] backdrop-blur-xl border border-slate-200 dark:border-white/10 space-y-1 shadow-xs cursor-pointer active:scale-98 transition"
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs text-slate-500 dark:text-slate-400 font-bold">Personal Vault</span>
+            <span className="text-xs text-slate-400 font-bold">Personal Vault</span>
             <span className="w-6 h-6 rounded-lg bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-xs">
               <LockKeyhole size={13} />
             </span>
@@ -139,10 +139,10 @@ export default function MobileHomeScreen({
 
         <div
           onClick={() => onNavigateTab('vaults')}
-          className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1 shadow-xs cursor-pointer active:scale-98 transition"
+          className="p-3.5 rounded-2xl bg-white dark:bg-white/[0.05] backdrop-blur-xl border border-slate-200 dark:border-white/10 space-y-1 shadow-xs cursor-pointer active:scale-98 transition"
         >
           <div className="flex items-center justify-between">
-            <span className="text-xs text-slate-500 dark:text-slate-400 font-bold">Company Vault</span>
+            <span className="text-xs text-slate-400 font-bold">Company Vault</span>
             <span className="w-6 h-6 rounded-lg bg-violet-50 dark:bg-violet-500/10 text-violet-600 dark:text-violet-400 flex items-center justify-center text-xs">
               <Users size={13} />
             </span>
@@ -155,7 +155,7 @@ export default function MobileHomeScreen({
       {/* 2x2 High-Density Matrix */}
       <div>
         <div className="flex items-center justify-between mb-2">
-          <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Vault Overview</span>
+          <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Vault Overview</span>
           <button onClick={() => onNavigateTab('vaults')} className="text-xs text-indigo-600 dark:text-indigo-400 font-semibold">
             All Items →
           </button>
@@ -163,9 +163,9 @@ export default function MobileHomeScreen({
 
         <div className="grid grid-cols-2 gap-2.5">
           {/* Card 1: Total */}
-          <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1 shadow-xs">
+          <div className="p-3.5 rounded-2xl bg-white dark:bg-white/[0.05] backdrop-blur-xl border border-slate-200 dark:border-white/10 space-y-1 shadow-xs">
             <div className="flex items-center justify-between">
-              <span className="text-xs text-slate-500 dark:text-slate-400">Total Items</span>
+              <span className="text-xs text-slate-400">Total Items</span>
               <span className="w-6 h-6 rounded-lg bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-xs">
                 <KeyRound size={13} />
               </span>
@@ -177,10 +177,10 @@ export default function MobileHomeScreen({
           {/* Card 2: Weak */}
           <div
             onClick={() => onNavigateTab('health')}
-            className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1 cursor-pointer active:scale-98 transition shadow-xs"
+            className="p-3.5 rounded-2xl bg-white dark:bg-white/[0.05] backdrop-blur-xl border border-slate-200 dark:border-white/10 space-y-1 cursor-pointer active:scale-98 transition shadow-xs"
           >
             <div className="flex items-center justify-between">
-              <span className="text-xs text-slate-500 dark:text-slate-400">Weak</span>
+              <span className="text-xs text-slate-400">Weak</span>
               <span className="w-6 h-6 rounded-lg bg-rose-50 dark:bg-rose-500/10 text-rose-600 dark:text-rose-400 flex items-center justify-center text-xs">
                 <AlertTriangle size={13} />
               </span>
@@ -192,24 +192,24 @@ export default function MobileHomeScreen({
           </div>
 
           {/* Card 3: Reused */}
-          <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1 shadow-xs">
+          <div className="p-3.5 rounded-2xl bg-white dark:bg-white/[0.05] backdrop-blur-xl border border-slate-200 dark:border-white/10 space-y-1 shadow-xs">
             <div className="flex items-center justify-between">
-              <span className="text-xs text-slate-500 dark:text-slate-400">Reused</span>
+              <span className="text-xs text-slate-400">Reused</span>
               <span className="w-6 h-6 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-xs">
                 <Check size={13} />
               </span>
             </div>
             <p className="text-2xl font-extrabold text-emerald-600 dark:text-emerald-400">0</p>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">All unique entropy</p>
+            <p className="text-[11px] text-slate-400">All unique entropy</p>
           </div>
 
           {/* Card 4: Shared */}
           <div
             onClick={onOpenSharedWithMe}
-            className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1 cursor-pointer active:scale-98 transition shadow-xs"
+            className="p-3.5 rounded-2xl bg-white dark:bg-white/[0.05] backdrop-blur-xl border border-slate-200 dark:border-white/10 space-y-1 cursor-pointer active:scale-98 transition shadow-xs"
           >
             <div className="flex items-center justify-between">
-              <span className="text-xs text-slate-500 dark:text-slate-400">Shared with Me</span>
+              <span className="text-xs text-slate-400">Shared with Me</span>
               <span className="w-6 h-6 rounded-lg bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center text-xs">
                 <Share2 size={13} />
               </span>
@@ -222,11 +222,11 @@ export default function MobileHomeScreen({
 
       {/* Quick Action Dock */}
       <div>
-        <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 block mb-2">Quick Actions</span>
+        <span className="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-2">Quick Actions</span>
         <div className="grid grid-cols-4 gap-2 text-center">
           <button
             onClick={onAddNewItem}
-            className="p-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-400 dark:hover:border-indigo-500 transition active:scale-95 shadow-xs"
+            className="p-2.5 rounded-2xl bg-white dark:bg-white/[0.05] backdrop-blur-xl border border-slate-200 dark:border-white/10 hover:border-indigo-400 dark:hover:border-indigo-500 transition active:scale-95 shadow-xs"
           >
             <div className="w-8 h-8 mx-auto rounded-xl bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mb-1">
               ➕
@@ -236,7 +236,7 @@ export default function MobileHomeScreen({
 
           <button
             onClick={() => onNavigateTab('generator')}
-            className="p-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-400 dark:hover:border-indigo-500 transition active:scale-95 shadow-xs"
+            className="p-2.5 rounded-2xl bg-white dark:bg-white/[0.05] backdrop-blur-xl border border-slate-200 dark:border-white/10 hover:border-indigo-400 dark:hover:border-indigo-500 transition active:scale-95 shadow-xs"
           >
             <div className="w-8 h-8 mx-auto rounded-xl bg-violet-50 dark:bg-violet-500/10 text-violet-600 dark:text-violet-400 flex items-center justify-center mb-1">
               <Sparkles size={16} />
@@ -246,7 +246,7 @@ export default function MobileHomeScreen({
 
           <button
             onClick={() => onNavigateTab('health')}
-            className="p-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-400 dark:hover:border-indigo-500 transition active:scale-95 shadow-xs"
+            className="p-2.5 rounded-2xl bg-white dark:bg-white/[0.05] backdrop-blur-xl border border-slate-200 dark:border-white/10 hover:border-indigo-400 dark:hover:border-indigo-500 transition active:scale-95 shadow-xs"
           >
             <div className="w-8 h-8 mx-auto rounded-xl bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-1">
               <ShieldCheck size={16} />
@@ -259,7 +259,7 @@ export default function MobileHomeScreen({
               hapticLight();
               onRefresh();
             }}
-            className="p-2.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-400 dark:hover:border-indigo-500 transition active:scale-95 shadow-xs"
+            className="p-2.5 rounded-2xl bg-white dark:bg-white/[0.05] backdrop-blur-xl border border-slate-200 dark:border-white/10 hover:border-indigo-400 dark:hover:border-indigo-500 transition active:scale-95 shadow-xs"
           >
             <div className="w-8 h-8 mx-auto rounded-xl bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-1">
               <RefreshCw size={15} />
@@ -272,14 +272,14 @@ export default function MobileHomeScreen({
       {/* Pinned / Recent Items */}
       <div>
         <div className="flex items-center justify-between mb-2">
-          <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Recent Passwords</span>
+          <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Recent Passwords</span>
           <button onClick={() => onNavigateTab('vaults')} className="text-xs text-indigo-600 dark:text-indigo-400 font-semibold">
             View All ({passwords.length}) →
           </button>
         </div>
 
         {recentItems.length === 0 ? (
-          <div className="p-6 rounded-2xl bg-slate-100 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 text-center text-slate-500 dark:text-slate-400 text-xs">
+          <div className="p-6 rounded-2xl bg-slate-100 dark:bg-slate-900/50 border border-slate-200 dark:border-white/10 text-center text-slate-400 text-xs">
             No items in this vault yet. Tap ➕ New Item to add credentials.
           </div>
         ) : (
@@ -291,13 +291,13 @@ export default function MobileHomeScreen({
                   hapticLight();
                   onOpenItem(item);
                 }}
-                className="p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between cursor-pointer active:scale-98 transition shadow-xs"
+                className="p-3 rounded-2xl bg-white dark:bg-white/[0.05] backdrop-blur-xl border border-slate-200 dark:border-white/10 flex items-center justify-between cursor-pointer active:scale-98 transition shadow-xs"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <ItemServiceIcon name={item.name} type={item.type} size="md" />
                   <div className="min-w-0">
                     <h4 className="text-xs font-bold text-slate-900 dark:text-white truncate">{item.name}</h4>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono truncate max-w-[190px]">
+                    <p className="text-[11px] text-slate-400 font-mono truncate max-w-[190px]">
                       {item.login || 'No username'}
                     </p>
                     {item.tags && item.tags.length > 0 && (

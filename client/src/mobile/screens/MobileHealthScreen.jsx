@@ -16,17 +16,17 @@ export default function MobileHealthScreen({ summary, onFixWithGenerator, onOpen
           <span>Security Health</span>
           <ShieldCheck size={20} className="text-emerald-500 dark:text-emerald-400" />
         </h1>
-        <p className="text-xs text-slate-500 dark:text-slate-400">Live vulnerability audit across your credentials</p>
+        <p className="text-xs text-slate-400">Live vulnerability audit across your credentials</p>
       </div>
 
       {/* Radial Health Summary Card */}
-      <div className="p-4 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center gap-4 shadow-sm">
+      <div className="p-4 rounded-3xl bg-white dark:bg-white/[0.05] backdrop-blur-xl border border-slate-200 dark:border-white/10 flex items-center gap-4 shadow-sm">
         <div className="w-16 h-16 rounded-2xl bg-indigo-50 dark:bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center font-extrabold text-2xl shrink-0">
           🛡️
         </div>
         <div>
           <h3 className="text-base font-extrabold text-slate-900 dark:text-white">Score: {securityScore} / 100</h3>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-xs text-slate-400 mt-0.5">
             Your vault security rating is{' '}
             <span className={securityScore >= 80 ? 'text-emerald-600 dark:text-emerald-400 font-bold' : 'text-amber-600 dark:text-amber-400 font-bold'}>
               {securityScore >= 80 ? 'Excellent' : 'Needs Attention'}
@@ -38,13 +38,13 @@ export default function MobileHealthScreen({ summary, onFixWithGenerator, onOpen
 
       {/* Vulnerability Checklist */}
       <div className="space-y-2.5">
-        <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Audit Breakdown</span>
+        <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Audit Breakdown</span>
 
         {/* Weak Password Card */}
         <div className={`p-4 rounded-2xl border space-y-2.5 shadow-xs ${
           weakPasswords > 0
             ? 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/40 text-rose-800 dark:text-rose-200'
-            : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200'
+            : 'bg-white dark:bg-white/[0.05] backdrop-blur-xl border-slate-200 dark:border-white/10 text-slate-800 dark:text-slate-200'
         }`}>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -64,7 +64,7 @@ export default function MobileHealthScreen({ summary, onFixWithGenerator, onOpen
             </span>
           </div>
 
-          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+          <p className="text-[11px] text-slate-400">
             {weakPasswords > 0
               ? 'One or more credentials do not meet recommended length or entropy standards.'
               : 'All passwords meet minimum length and complexity policies.'}
@@ -76,7 +76,7 @@ export default function MobileHealthScreen({ summary, onFixWithGenerator, onOpen
                 hapticLight();
                 onFixWithGenerator();
               }}
-              className="w-full py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs transition active:scale-95 shadow-md shadow-rose-600/30"
+              className="w-full py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-slate-900 dark:text-white font-bold text-xs transition active:scale-95 shadow-md shadow-rose-600/30"
             >
               Fix with Generator →
             </button>
@@ -84,27 +84,27 @@ export default function MobileHealthScreen({ summary, onFixWithGenerator, onOpen
         </div>
 
         {/* Reused Passwords */}
-        <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between shadow-xs">
+        <div className="p-3.5 rounded-2xl bg-white dark:bg-white/[0.05] backdrop-blur-xl border border-slate-200 dark:border-white/10 flex items-center justify-between shadow-xs">
           <div className="flex items-center gap-2.5">
             <Check size={16} className="text-emerald-600 dark:text-emerald-400" />
             <div>
               <p className="text-xs font-bold text-slate-900 dark:text-white">0 Reused Passwords</p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">All credentials have unique entropy</p>
+              <p className="text-[11px] text-slate-400">All credentials have unique entropy</p>
             </div>
           </div>
           <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">Secure</span>
         </div>
 
         {/* Old / Expired Passwords */}
-        <div className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between shadow-xs">
+        <div className="p-3.5 rounded-2xl bg-white dark:bg-white/[0.05] backdrop-blur-xl border border-slate-200 dark:border-white/10 flex items-center justify-between shadow-xs">
           <div className="flex items-center gap-2.5">
             <Clock size={16} className="text-amber-500" />
             <div>
               <p className="text-xs font-bold text-slate-900 dark:text-white">Credential Age Audit</p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">Rotated according to security policies</p>
+              <p className="text-[11px] text-slate-400">Rotated according to security policies</p>
             </div>
           </div>
-          <span className="text-xs font-bold text-slate-500 dark:text-slate-400">Good</span>
+          <span className="text-xs font-bold text-slate-400">Good</span>
         </div>
       </div>
     </div>

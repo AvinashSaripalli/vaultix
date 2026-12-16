@@ -56,12 +56,12 @@ export default function MobileGeneratorScreen({ onCopyPassword }) {
           <span>Password Generator</span>
           <Sparkles size={18} className="text-indigo-600 dark:text-indigo-400" />
         </h1>
-        <p className="text-xs text-slate-500 dark:text-slate-400">Cryptographically secure, zero-knowledge entropy</p>
+        <p className="text-xs text-slate-400">Cryptographically secure, zero-knowledge entropy</p>
       </div>
 
       {/* Generated Output Card */}
-      <div className="p-4 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center space-y-3.5 shadow-xl shadow-slate-200/50 dark:shadow-none">
-        <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800/80">
+      <div className="p-4 rounded-3xl bg-white dark:bg-white/[0.05] backdrop-blur-xl border border-slate-200 dark:border-white/10 text-center space-y-3.5 shadow-xl shadow-slate-200/50 dark:shadow-none">
+        <div className="p-3.5 rounded-2xl bg-transparent border border-slate-200 dark:border-white/10">
           <p className="font-mono text-sm sm:text-base font-bold text-indigo-600 dark:text-indigo-400 tracking-wider break-all select-all">
             {password}
           </p>
@@ -69,7 +69,7 @@ export default function MobileGeneratorScreen({ onCopyPassword }) {
 
         {/* Live Entropy Meter */}
         <div className="space-y-1 text-left">
-          <div className="flex justify-between text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+          <div className="flex justify-between text-[11px] font-semibold text-slate-400">
             <span>Entropy Strength</span>
             <span className="text-emerald-600 dark:text-emerald-400 font-bold">{entropy}-bit (Very Strong)</span>
           </div>
@@ -98,7 +98,7 @@ export default function MobileGeneratorScreen({ onCopyPassword }) {
           <button
             type="button"
             onClick={handleCopy}
-            className={`flex-1 py-3 rounded-2xl text-xs font-bold text-white transition active:scale-95 flex items-center justify-center gap-1.5 shadow-lg ${
+            className={`flex-1 py-3 rounded-2xl text-xs font-bold text-slate-900 dark:text-white transition active:scale-95 flex items-center justify-center gap-1.5 shadow-lg ${
               copied
                 ? 'bg-emerald-600 shadow-emerald-600/30'
                 : 'bg-indigo-600 hover:bg-indigo-700 shadow-indigo-600/30'
@@ -111,11 +111,11 @@ export default function MobileGeneratorScreen({ onCopyPassword }) {
       </div>
 
       {/* Generator Controls */}
-      <div className="p-4 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4 shadow-xs">
+      <div className="p-4 rounded-3xl bg-white dark:bg-white/[0.05] backdrop-blur-xl border border-slate-200 dark:border-white/10 space-y-4 shadow-xs">
         {/* Length Slider */}
         <div className="space-y-2">
           <div className="flex justify-between items-center text-xs font-bold">
-            <span className="text-slate-700 dark:text-slate-300">Length</span>
+            <span className="text-slate-200">Length</span>
             <span className="px-2.5 py-0.5 rounded-lg bg-indigo-50 dark:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 font-mono">
               {length} characters
             </span>
@@ -132,7 +132,7 @@ export default function MobileGeneratorScreen({ onCopyPassword }) {
 
         {/* Character Set Toggles */}
         <div className="grid grid-cols-2 gap-2 text-xs">
-          <label className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800/80 cursor-pointer text-slate-700 dark:text-slate-300">
+          <label className="flex items-center gap-2 p-2.5 rounded-xl bg-transparent border border-slate-200 dark:border-white/10 cursor-pointer text-slate-200">
             <input
               type="checkbox"
               checked={useUpper}
@@ -142,7 +142,7 @@ export default function MobileGeneratorScreen({ onCopyPassword }) {
             <span className="font-semibold">Uppercase (A-Z)</span>
           </label>
 
-          <label className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800/80 cursor-pointer text-slate-700 dark:text-slate-300">
+          <label className="flex items-center gap-2 p-2.5 rounded-xl bg-transparent border border-slate-200 dark:border-white/10 cursor-pointer text-slate-200">
             <input
               type="checkbox"
               checked={useLower}
@@ -152,7 +152,7 @@ export default function MobileGeneratorScreen({ onCopyPassword }) {
             <span className="font-semibold">Lowercase (a-z)</span>
           </label>
 
-          <label className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800/80 cursor-pointer text-slate-700 dark:text-slate-300">
+          <label className="flex items-center gap-2 p-2.5 rounded-xl bg-transparent border border-slate-200 dark:border-white/10 cursor-pointer text-slate-200">
             <input
               type="checkbox"
               checked={useNumbers}
@@ -162,7 +162,7 @@ export default function MobileGeneratorScreen({ onCopyPassword }) {
             <span className="font-semibold">Numbers (0-9)</span>
           </label>
 
-          <label className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800/80 cursor-pointer text-slate-700 dark:text-slate-300">
+          <label className="flex items-center gap-2 p-2.5 rounded-xl bg-transparent border border-slate-200 dark:border-white/10 cursor-pointer text-slate-200">
             <input
               type="checkbox"
               checked={useSymbols}

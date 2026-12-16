@@ -165,7 +165,7 @@ export default function MobileVaultsScreen({
   return (
     <div className="flex flex-col min-h-full touch-pan-y bg-transparent">
       {/* Compact 2-Row Sticky Header */}
-      <div className="px-4 pt-3 pb-2.5 space-y-2.5 border-b border-white/10 sticky top-0 bg-[#0B0F1A]/85 backdrop-blur-xl z-30">
+      <div className="px-4 pt-3 pb-2.5 space-y-2.5 border-b border-slate-200 dark:border-white/10 sticky top-0 bg-white/95 dark:bg-[#0B0F1A]/85 backdrop-blur-xl z-30">
         {/* Row 1: Logo, Title & Compact Utility Icons */}
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -231,7 +231,7 @@ export default function MobileVaultsScreen({
         </div>
 
         {/* Row 2: Compact Segmented Vault Switcher */}
-        <div className="grid grid-cols-2 p-1 rounded-2xl bg-white/[0.04] border border-white/10 text-xs font-bold backdrop-blur-md">
+        <div className="grid grid-cols-3 p-1 rounded-2xl bg-slate-100 dark:bg-white/[0.04] border border-slate-200 dark:border-white/10 text-xs font-bold backdrop-blur-md">
           <button
             type="button"
             onClick={() => {
@@ -281,6 +281,18 @@ export default function MobileVaultsScreen({
               {companyCount}
             </span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              hapticMedium();
+              onOpenSharedWithMe?.();
+            }}
+            className="py-1.5 px-2.5 rounded-xl flex items-center justify-center gap-1.5 text-xs font-bold transition-all active:scale-95 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+          >
+            <Share2 size={12} />
+            <span>Shared</span>
+          </button>
         </div>
 
         {/* Sub-switcher for multiple company vaults if present */}
@@ -323,7 +335,7 @@ export default function MobileVaultsScreen({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search credentials, cards, notes..."
-              className="w-full pl-9 pr-9 py-2.5 rounded-xl bg-white/[0.06] border border-white/10 text-xs text-white placeholder-slate-400 outline-none focus:border-cyan-400/50 transition"
+              className="w-full pl-9 pr-9 py-2.5 rounded-xl bg-slate-100 dark:bg-white/[0.06] border border-slate-200 dark:border-white/10 text-xs text-slate-900 dark:text-white placeholder-slate-400 outline-none focus:border-cyan-400/50 transition"
             />
             {search && (
               <button
@@ -346,7 +358,7 @@ export default function MobileVaultsScreen({
             className={`w-10 h-10 rounded-xl border flex items-center justify-center transition shrink-0 relative ${
               selectedFilter !== 'ALL' || showFilterMenu
                 ? 'bg-gradient-to-r from-indigo-500 to-cyan-500 text-white border-transparent shadow-lg shadow-indigo-500/25'
-                : 'bg-white/[0.06] border-white/10 text-slate-300 hover:text-white'
+                : 'bg-slate-100 dark:bg-white/[0.06] border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
             title="Filter by item type"
             aria-label="Filter by item type"
@@ -366,7 +378,7 @@ export default function MobileVaultsScreen({
               hapticLight();
               setShowFolderPicker(true);
             }}
-            className="w-full px-3.5 py-2 rounded-xl bg-white/[0.05] border border-white/10 text-slate-200 flex items-center justify-between text-xs font-semibold active:scale-[0.99] transition"
+            className="w-full px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-white/[0.05] border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-200 flex items-center justify-between text-xs font-semibold active:scale-[0.99] transition"
           >
               <Folder size={12} />
               <span className="max-w-[140px] truncate">
