@@ -100,6 +100,9 @@ const applyAuthHeader = (config, token) => {
 
 api.interceptors.request.use((config) => {
   config.baseURL = getApiBaseUrl();
+  if (Capacitor.isNativePlatform()) {
+    config.headers['X-Client-Platform'] = Capacitor.getPlatform();
+  }
   const token = localStorage.getItem('token');
 
   // Strip broken/stale Authorization headers that may have been passed with undefined/null token
