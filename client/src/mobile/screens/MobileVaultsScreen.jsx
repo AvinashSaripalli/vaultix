@@ -323,7 +323,7 @@ export default function MobileVaultsScreen({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search credentials, cards, notes..."
-              className="w-full pl-9 pr-9 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 outline-none focus:border-indigo-500 transition shadow-xs"
+              className="w-full pl-9 pr-9 py-2.5 rounded-xl bg-white/[0.06] border border-white/10 text-xs text-white placeholder-slate-400 outline-none focus:border-cyan-400/50 transition"
             />
             {search && (
               <button
@@ -343,10 +343,10 @@ export default function MobileVaultsScreen({
               hapticLight();
               setShowFilterMenu((prev) => !prev);
             }}
-            className={`w-9 h-9 rounded-xl border flex items-center justify-center transition shadow-xs shrink-0 relative ${
+            className={`w-10 h-10 rounded-xl border flex items-center justify-center transition shrink-0 relative ${
               selectedFilter !== 'ALL' || showFilterMenu
-                ? 'bg-indigo-600 text-white border-indigo-600 shadow-indigo-600/20'
-                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                ? 'bg-gradient-to-r from-indigo-500 to-cyan-500 text-white border-transparent shadow-lg shadow-indigo-500/25'
+                : 'bg-white/[0.06] border-white/10 text-slate-300 hover:text-white'
             }`}
             title="Filter by item type"
             aria-label="Filter by item type"
@@ -358,21 +358,16 @@ export default function MobileVaultsScreen({
           </button>
         </div>
 
-        {/* Single Compact Chip Row: Folder Picker Trigger + Quick Type Chips */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 text-xs no-scrollbar">
-          {folders.length > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                hapticLight();
-                setShowFolderPicker(true);
-              }}
-              className={`px-3 py-1.5 rounded-full text-[11px] font-bold whitespace-nowrap flex items-center gap-1.5 transition shrink-0 ${
-                activeFolder
-                  ? 'bg-indigo-600 text-white shadow-xs shadow-indigo-600/25'
-                  : 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 shadow-xs'
-              }`}
-            >
+        {/* Full-Width Dark Glass Folder Selector */}
+        {folders.length > 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              hapticLight();
+              setShowFolderPicker(true);
+            }}
+            className="w-full px-3.5 py-2 rounded-xl bg-white/[0.05] border border-white/10 text-slate-200 flex items-center justify-between text-xs font-semibold active:scale-[0.99] transition"
+          >
               <Folder size={12} />
               <span className="max-w-[140px] truncate">
                 {activeFolder ? activeFolder.name : 'All Folders'}
@@ -406,7 +401,6 @@ export default function MobileVaultsScreen({
               </button>
             );
           })}
-        </div>
       </div>
 
       {/* Item List */}
