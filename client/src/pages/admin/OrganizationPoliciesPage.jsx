@@ -477,52 +477,7 @@ function OrganizationPoliciesPage() {
 
         {/* Search & Filter Navigation Tabs */}
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
-            <button
-              type="button"
-              onClick={() => setActiveTab('all')}
-              className={`px-4 py-2 rounded-2xl text-xs font-bold transition-all shrink-0 ${
-                activeTab === 'all'
-                  ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm'
-                  : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700'
-              }`}
-            >
-              All Settings (11)
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('auth')}
-              className={`px-4 py-2 rounded-2xl text-xs font-bold transition-all shrink-0 ${
-                activeTab === 'auth'
-                  ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm'
-                  : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700'
-              }`}
-            >
-              Auth &amp; Lockout (3)
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('session')}
-              className={`px-4 py-2 rounded-2xl text-xs font-bold transition-all shrink-0 ${
-                activeTab === 'session'
-                  ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm'
-                  : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700'
-              }`}
-            >
-              Vaults, Extension &amp; Mobile (5)
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('governance')}
-              className={`px-4 py-2 rounded-2xl text-xs font-bold transition-all shrink-0 ${
-                activeTab === 'governance'
-                  ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-sm'
-                  : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700'
-              }`}
-            >
-              Governance &amp; Alerts (3)
-            </button>
-          </div>
+
 
           <div className="relative w-full lg:w-72 shrink-0">
             <Search size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -556,7 +511,7 @@ function OrganizationPoliciesPage() {
           <form onSubmit={handleSave} className="space-y-6">
             
             {/* 2-Column Responsive Policy Grid */}
-            <div className="flex flex-col gap-3.5 max-w-4xl">
+            <div className="flex flex-col gap-3.5 w-full">
               
               {/* Policy 1: Mandatory 2FA */}
               {(activeTab === 'all' || activeTab === 'auth') && (
