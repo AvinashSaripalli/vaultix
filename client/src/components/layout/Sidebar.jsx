@@ -5,7 +5,9 @@ import {
   LogOut, Plus, ChevronDown, LockKeyhole, Share2, User, Sparkles, Building2,
   Smartphone, Clock, HeartPulse, MonitorCheck, Clipboard,
   PanelLeft, X, Trash2, ShieldCheck, UserCheck, Layers, ShieldAlert, Search,
+  HardDrive,
 } from 'lucide-react';
+import BackupRestoreModal from '../admin/BackupRestoreModal';
 import { useDispatch, useSelector } from 'react-redux';
 import { logoutUser } from '../../features/auth/authSlice';
 import { sortFoldersAsc } from '../../utils/sortFolders';
@@ -45,6 +47,7 @@ function Sidebar() {
   const [renameOpen, setRenameOpen] = useState(false);
   const [actionFolder, setActionFolder] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState({ open: false, folder: null });
+  const [backupModalOpen, setBackupModalOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [pendingApprovalsCount, setPendingApprovalsCount] = useState(0);
   const [toolsOpen, setToolsOpen] = useState(false);
@@ -176,6 +179,9 @@ function Sidebar() {
           icon: UserCheck,
           badge: isSuperAdmin(user) ? pendingApprovalsCount : undefined,
         },
+        ...(isSuperAdmin(user)
+          ? [{ name: 'Backup & Restore', icon: HardDrive, onClick: () => setBackupModalOpen(true) }]
+          : []),
       ]
     : [];
 
@@ -863,6 +869,11 @@ function Sidebar() {
       <PasswordGeneratorModal
         open={toolsOpen}
         onClose={() => setToolsOpen(false)}
+      />
+      <BackupRestoreModal
+        isOpen={backupModalOpen}
+        onClose={() => setBackupModalOpen(false)}
+        initialTab="backup"
       />
     </>
   );
