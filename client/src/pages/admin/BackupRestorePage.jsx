@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Archive, Download, RefreshCw, RotateCcw, ShieldCheck } from 'lucide-react';
+import AppLayout from '../../components/layout/AppLayout';
 import api from '../../services/api';
 import BackupRestoreModal from '../../components/admin/BackupRestoreModal';
 
@@ -31,6 +32,7 @@ export default function BackupRestorePage() {
   };
 
   return (
+    <AppLayout>
     <div className="space-y-5">
       {/* Header */}
       <div className="bg-[var(--bg-card)] border border-[var(--border-primary)] rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -164,5 +166,6 @@ export default function BackupRestorePage() {
         onRestored={() => fetchHistory()}
       />
     </div>
+    </AppLayout>
   );
 }
