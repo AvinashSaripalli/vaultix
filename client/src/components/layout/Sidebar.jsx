@@ -903,7 +903,7 @@ function Sidebar() {
         onClose={() => setToolsOpen(false)}
       />
       <BackupRestoreModal
-        isOpen={backupModalOpen}
+        open={backupModalOpen}
         onClose={() => setBackupModalOpen(false)}
         initialTab="backup"
       />
