@@ -319,7 +319,7 @@ function DashboardPage() {
 
                 <div className="h-[260px] sm:h-[340px]">
                   {passwordTrend?.length > 0 ? (
-                    <ResponsiveContainer width="100%" height="100%">
+                    <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={1}>
                       <LineChart data={passwordTrend} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
                         <CartesianGrid strokeDasharray="3 3" stroke="var(--border-primary)" />
                         <XAxis
@@ -405,7 +405,7 @@ function DashboardPage() {
                 {/* Large radial chart */}
                 <div className="flex-1 flex items-center justify-center py-4">
                   <div className="w-full h-[240px] sm:h-[280px]">
-                    <ResponsiveContainer width="100%" height="100%">
+                    <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={1}>
                       <RadialBarChart
                         cx="50%"
                         cy="50%"

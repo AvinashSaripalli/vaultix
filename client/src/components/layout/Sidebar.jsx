@@ -106,6 +106,7 @@ function Sidebar() {
     const initUnread = async () => {
       if (!localStorage.getItem('token')) return;
       try {
+        if (!localStorage.getItem('token')) return;
         const res = await api.get('/notifications/recent-activity');
         setUnreadCount(res.data?.unreadCount || 0);
       } catch {
@@ -128,6 +129,7 @@ function Sidebar() {
     const fetchPendingApprovals = async () => {
       if (!localStorage.getItem('token')) return;
       try {
+        if (!localStorage.getItem('token')) return;
         const res = await api.get('/admin-approvals/pending-count');
         setPendingApprovalsCount(res.data?.count || 0);
       } catch {

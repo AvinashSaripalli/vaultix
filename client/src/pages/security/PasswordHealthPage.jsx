@@ -215,7 +215,7 @@ function PasswordHealthPage() {
                 <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100 mb-4">Strength Distribution</h3>
                 {strengthData.length > 0 ? (
                   <div className="h-[250px]">
-                    <ResponsiveContainer width="100%" height={250}>
+                    <ResponsiveContainer width="100%" height={250} minWidth={0}>
                       <PieChart>
                         <Pie data={strengthData} cx="50%" cy="50%" innerRadius={55} outerRadius={85} paddingAngle={3} dataKey="value">
                           {strengthData.map((entry, idx) => (
@@ -247,7 +247,7 @@ function PasswordHealthPage() {
                 <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100 mb-4">Password Age</h3>
                 {ageData.length > 0 ? (
                   <div className="h-[250px]">
-                    <ResponsiveContainer width="100%" height={250}>
+                    <ResponsiveContainer width="100%" height={250} minWidth={0}>
                       <BarChart data={ageData} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
                         <CartesianGrid strokeDasharray="3 3" stroke="var(--border-primary)" />
                         <XAxis dataKey="name" tick={{ fill: 'var(--text-secondary)', fontSize: 11 }} axisLine={false} tickLine={false} />

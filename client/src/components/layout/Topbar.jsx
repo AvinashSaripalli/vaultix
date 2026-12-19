@@ -87,6 +87,7 @@ function Topbar() {
     if (!localStorage.getItem('token')) return;
     setLoading(true);
     try {
+      if (!localStorage.getItem('token')) return;
       const res = await api.get('/notifications/recent-activity');
       const count = res.data?.unreadCount || 0;
       setItems(res.data?.items || []);
