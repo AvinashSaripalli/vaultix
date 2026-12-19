@@ -220,6 +220,22 @@ function Sidebar() {
           {items.map((item) => {
             const Icon = item.icon;
             const active = location.pathname === (item.path ? item.path.split('?')[0] : '');
+            if (item.onClick) {
+              return (
+                <button
+                  key={item.name}
+                  type="button"
+                  onClick={() => {
+                    item.onClick();
+                    onNavigate?.();
+                  }}
+                  title={item.name}
+                  className="relative flex items-center justify-center h-10 w-10 mx-auto rounded-xl transition-all duration-150 text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+                >
+                  <Icon size={18} className="text-[var(--text-muted)]" />
+                </button>
+              );
+            }
             return (
               <Link
                 key={item.name}
@@ -254,6 +270,22 @@ function Sidebar() {
           {items.map((item) => {
             const Icon = item.icon;
             const active = location.pathname === (item.path ? item.path.split('?')[0] : '');
+            if (item.onClick) {
+              return (
+                <button
+                  key={item.name}
+                  type="button"
+                  onClick={() => {
+                    item.onClick();
+                    onNavigate?.();
+                  }}
+                  className="w-full text-left flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+                >
+                  <Icon size={16} className="text-[var(--text-muted)]" />
+                  <span className="flex-1 truncate">{item.name}</span>
+                </button>
+              );
+            }
             return (
               <Link
                 key={item.name}
