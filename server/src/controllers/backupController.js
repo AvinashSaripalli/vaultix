@@ -720,7 +720,31 @@ const restoreFullBackup = async (req, res) => {
   }
 };
 
+const getBackupHistory = async (req, res) => {
+  try {
+    if (req.user?.role !== 'SUPER_ADMIN') {
+      return res.status(403).json({ message: 'Only Super Admins can view backup history.' });
+    }
+    const logs = await prisma.activityLog.findMany({
+      where: {
+        targetType: 'POLICY',
+        action: { in: ['EXPORT_PASSWORDS', 'IMPORT_PASSWORDS'] },
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+      include: {
+        user: { select: { id: true, fullName: true, email: true } },
+      },
+    });
+    return res.json({ history: logs });
+  } catch (err) {
+    console.error('Get backup history error:', err);
+    return res.status(500).json({ message: 'Failed to load backup history.' });
+  }
+};
+
 module.exports = {
   exportFullBackup,
   restoreFullBackup,
+  getBackupHistory,
 };

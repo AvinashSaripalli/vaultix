@@ -31,6 +31,7 @@ import MasterProtectedRoute from './routes/MasterProtectedRoute';
 import ActivityLogPage from './pages/activity/ActivityLogPage';
 import TeamManagementPage from './pages/team/TeamManagementPage';
 import OrganizationPoliciesPage from './pages/admin/OrganizationPoliciesPage';
+import BackupRestorePage from './pages/admin/BackupRestorePage';
 import AdminApprovalsPage from './pages/admin/AdminApprovalsPage';
 import DepartmentsPage from './pages/team/DepartmentsPage';
 import MyDepartmentsPage from './pages/team/MyDepartmentsPage';
@@ -406,6 +407,14 @@ function App() {
         element={
           <MasterProtectedRoute>
             <OrganizationPoliciesPage />
+          </MasterProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/backup"
+        element={
+          <MasterProtectedRoute>
+            <BackupRestorePage />
           </MasterProtectedRoute>
         }
       />

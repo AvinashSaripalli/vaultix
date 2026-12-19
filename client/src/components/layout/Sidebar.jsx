@@ -180,7 +180,7 @@ function Sidebar() {
           badge: isSuperAdmin(user) ? pendingApprovalsCount : undefined,
         },
         ...(isSuperAdmin(user)
-          ? [{ name: 'Backup & Restore', icon: HardDrive, onClick: () => setBackupModalOpen(true) }]
+          ? [{ name: 'Backup & Restore', path: '/admin/backup', icon: HardDrive }]
           : []),
       ]
     : [];
