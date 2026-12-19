@@ -556,7 +556,7 @@ function OrganizationPoliciesPage() {
           <form onSubmit={handleSave} className="space-y-6">
             
             {/* 2-Column Responsive Policy Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div className="flex flex-col gap-3.5 max-w-4xl">
               
               {/* Policy 1: Mandatory 2FA */}
               {(activeTab === 'all' || activeTab === 'auth') && (
