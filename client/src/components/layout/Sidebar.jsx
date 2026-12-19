@@ -158,12 +158,7 @@ function Sidebar() {
   const securityMenu = [
     { name: 'Activity Log', path: '/activity-log', icon: Activity, badge: unreadCount },
     { name: 'Password Health', path: '/security/password-health', icon: HeartPulse },
-  ];
-  const settingsMenu = [
     { name: 'Active Sessions', path: '/security/sessions', icon: MonitorCheck },
-    { name: 'Two-Factor Auth', path: '/security/2fa', icon: Smartphone },
-    { name: 'Vault Timeout', path: '/security/vault-timeout', icon: Clock },
-    { name: 'Clipboard', path: '/security/clipboard', icon: Clipboard },
   ];
   const toolsMenu = [{ name: 'Password Generator', icon: Sparkles }];
   const adminMenu = isAdmin(user)
@@ -185,7 +180,7 @@ function Sidebar() {
       ]
     : [];
 
-  const accountMenu = [{ name: 'Profile', path: '/profile', icon: User }];
+  const accountMenu = [{ name: 'Profile Settings', path: '/profile', icon: User }];
 
   const lockVault = useLockVault();
   const handleLogout = () => { dispatch(logoutUser()); navigate('/login'); };
@@ -723,7 +718,6 @@ function Sidebar() {
 
           {renderNavSection('Departments', deptMenu, isCollapsed, onNavigate)}
           {renderNavSection('Security & Monitoring', securityMenu, isCollapsed, onNavigate)}
-          {renderNavSection('Settings', settingsMenu, isCollapsed, onNavigate)}
 
           {/* Tools */}
           {isCollapsed ? (
