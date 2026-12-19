@@ -576,12 +576,12 @@ function PasswordDetailsPanel({ onShareVault, onAddLogin, onBackToList }) {
       }
     } catch (err) {
       if (actionName === 'edit' && canEdit) {
-        setCompanyPasswordEditCache(activePassword.id, {
+        setCompanyPasswordEditCache(selectedPassword.id, {
           password: '',
           note: '',
           fields: {},
         });
-        dispatch(selectPassword(activePassword.id));
+        dispatch(selectPassword(selectedPassword.id));
         dispatch(openEditPasswordModal());
         showToast(
           'Could not decrypt existing secret — enter a new password and save to re-encrypt.',
