@@ -14,7 +14,7 @@ function AppLayoutContent({ children }) {
         <VerifyEmailBanner />
 
         {/* Main content with responsive padding and overflow-x protection */}
-        <main className="px-3 sm:px-6 lg:px-8 py-4 sm:py-6 flex-1 min-w-0 overflow-x-hidden pb-6">
+        <main className="px-3 sm:px-5 lg:px-6 xl:px-8 py-4 sm:py-5 flex-1 min-w-0 overflow-x-hidden pb-6">
           {children}
         </main>
 
